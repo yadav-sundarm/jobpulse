@@ -1,0 +1,12 @@
+# Versions are intentionally unpinned: the Airflow image installs these with
+# Airflow's official constraints file, which pins compatible versions.
+pandas
+requests
+tenacity
+psycopg2-binary
+pyyaml
+python-dotenv
+spacy
+# Day 5: uncomment after the base pipeline works
+# great_expectations
+pytest

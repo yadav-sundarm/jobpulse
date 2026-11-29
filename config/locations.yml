@@ -1,0 +1,26 @@
+# alias (lowercase) -> canonical city
+city_aliases:
+  bombay: Mumbai
+  mumbai: Mumbai
+  navi mumbai: Navi Mumbai
+  bengaluru: Bengaluru
+  bangalore: Bengaluru
+  gurgaon: Gurugram
+  gurugram: Gurugram
+  new delhi: Delhi
+  delhi ncr: Delhi
+  madras: Chennai
+  poona: Pune
+  nyc: New York
+  sf: San Francisco
+remote_keywords: ["remote", "work from home", "wfh", "anywhere", "distributed"]
+
+# Static monthly FX table: 1 unit of currency -> USD. Versioned for reproducibility.
+fx_rates_to_usd:
+  as_of: "2026-11"
+  USD: 1.0
+  INR: 0.0118
+  GBP: 1.27
+  EUR: 1.08
+  CAD: 0.73
+  AUD: 0.65

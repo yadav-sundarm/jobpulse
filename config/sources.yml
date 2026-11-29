@@ -1,0 +1,14 @@
+adzuna:
+  base_url: https://api.adzuna.com/v1/api/jobs
+  results_per_page: 50
+  max_pages: 1
+  max_days_old: 2          # daily runs overlap by a day; upserts absorb the overlap
+  search_terms: ["software engineer", "data analyst", "data engineer", "backend developer"]
+  rate_limit_per_minute: 20
+remoteok:
+  url: https://remoteok.com/api
+  rate_limit_per_minute: 6
+hn_hiring:
+  search_url: https://hn.algolia.com/api/v1/search_by_date
+  items_url: https://hacker-news.firebaseio.com/v0/item
+  rate_limit_per_minute: 60

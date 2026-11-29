@@ -1,0 +1,55 @@
+# name: canonical skill; aliases are matched case-insensitively
+skills:
+  - {name: python, category: language, aliases: [python3]}
+  - {name: java, category: language, aliases: []}
+  - {name: javascript, category: language, aliases: [js, ecmascript]}
+  - {name: typescript, category: language, aliases: [ts]}
+  - {name: c++, category: language, aliases: [cpp]}
+  - {name: c#, category: language, aliases: [csharp]}
+  - {name: go, category: language, aliases: [golang]}
+  - {name: rust, category: language, aliases: []}
+  - {name: r, category: language, aliases: []}
+  - {name: scala, category: language, aliases: []}
+  - {name: sql, category: language, aliases: []}
+  - {name: bash, category: language, aliases: [shell scripting]}
+  - {name: react, category: framework, aliases: [react.js, reactjs]}
+  - {name: node.js, category: framework, aliases: [nodejs, node]}
+  - {name: express, category: framework, aliases: [express.js, expressjs]}
+  - {name: django, category: framework, aliases: []}
+  - {name: flask, category: framework, aliases: []}
+  - {name: fastapi, category: framework, aliases: []}
+  - {name: spring boot, category: framework, aliases: [springboot, spring]}
+  - {name: angular, category: framework, aliases: []}
+  - {name: vue, category: framework, aliases: [vue.js, vuejs]}
+  - {name: postgresql, category: database, aliases: [postgres, psql]}
+  - {name: mysql, category: database, aliases: []}
+  - {name: mongodb, category: database, aliases: [mongo]}
+  - {name: redis, category: database, aliases: []}
+  - {name: elasticsearch, category: database, aliases: [elastic search]}
+  - {name: snowflake, category: database, aliases: []}
+  - {name: bigquery, category: database, aliases: [big query]}
+  - {name: airflow, category: tool, aliases: [apache airflow]}
+  - {name: spark, category: tool, aliases: [pyspark, apache spark]}
+  - {name: kafka, category: tool, aliases: [apache kafka]}
+  - {name: dbt, category: tool, aliases: []}
+  - {name: docker, category: tool, aliases: []}
+  - {name: kubernetes, category: tool, aliases: [k8s]}
+  - {name: git, category: tool, aliases: []}
+  - {name: terraform, category: tool, aliases: []}
+  - {name: tableau, category: tool, aliases: []}
+  - {name: power bi, category: tool, aliases: [powerbi]}
+  - {name: pandas, category: library, aliases: []}
+  - {name: numpy, category: library, aliases: []}
+  - {name: scikit-learn, category: library, aliases: [sklearn, scikit learn]}
+  - {name: tensorflow, category: library, aliases: []}
+  - {name: pytorch, category: library, aliases: []}
+  - {name: aws, category: cloud, aliases: [amazon web services]}
+  - {name: azure, category: cloud, aliases: [microsoft azure]}
+  - {name: gcp, category: cloud, aliases: [google cloud, google cloud platform]}
+  - {name: rest api, category: concept, aliases: [restful, rest apis]}
+  - {name: graphql, category: concept, aliases: []}
+  - {name: microservices, category: concept, aliases: [microservice]}
+  - {name: ci/cd, category: concept, aliases: [cicd, continuous integration]}
+  - {name: machine learning, category: concept, aliases: [ml]}
+  - {name: etl, category: concept, aliases: [elt, data pipelines]}
+  - {name: data modeling, category: concept, aliases: [data modelling]}
