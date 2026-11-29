@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS dw.fact_postings (
   salary_is_estimated BOOLEAN,
   description         TEXT,
   url                 TEXT,
+  is_tech             BOOLEAN NOT NULL DEFAULT TRUE,   -- FALSE for e.g. sales / non-tech ads
+  is_duplicate        BOOLEAN NOT NULL DEFAULT FALSE,  -- same job already seen (same content_hash)
   CONSTRAINT uq_fact_source_posting UNIQUE (source_key, source_posting_id),
   CONSTRAINT ck_salary_order CHECK (salary_min_usd IS NULL OR salary_max_usd IS NULL
                                     OR salary_min_usd <= salary_max_usd)
@@ -25,7 +27,7 @@ CREATE TABLE IF NOT EXISTS dw.fact_postings (
 CREATE TABLE IF NOT EXISTS dw.bridge_posting_skill (
   posting_key       BIGINT NOT NULL REFERENCES dw.fact_postings ON DELETE CASCADE,
   skill_key         INT    NOT NULL REFERENCES dw.dim_skill,
-  extraction_method TEXT   NOT NULL,        -- dictionary | ner | embedding
+  extraction_method TEXT   NOT NULL,        -- dictionary | fuzzy
   confidence        REAL,
   PRIMARY KEY (posting_key, skill_key)
 );

@@ -95,10 +95,10 @@ flowchart LR
 | Language | Python 3.11 |
 | Data wrangling | pandas |
 | HTTP | requests + a small retry/backoff helper (`extract/http.py`) |
-| NLP | spaCy (PhraseMatcher, then NER/embedding stretch tier) |
+| Skill extraction | regex dictionary matcher + fuzzy discovery (`difflib`), no heavy NLP model |
 | Warehouse | PostgreSQL 16 |
 | Orchestration | Apache Airflow 2.x (LocalExecutor) |
-| Data quality | Great Expectations + SQL assertions |
+| Data quality | SQL/Python gates always; Great Expectations optional |
 | BI | Metabase |
 | Packaging | Docker + Docker Compose |
 | Testing | pytest |
@@ -110,50 +110,28 @@ flowchart LR
 
 ```
 jobpulse/
-├── docker-compose.yml
-├── docker/                    # airflow Dockerfile, postgres init script
-├── Makefile                   # make up / down / psql / test
-├── requirements.txt
-├── .env.example
-├── README.md
+├── docker-compose.yml          # Postgres, Airflow (init/webserver/scheduler), Metabase (opt-in profile "bi")
+├── docker/                     # Airflow Dockerfile, Postgres first-start script
+├── Makefile                    # make up | test | migrate | run-day | backfill | psql ...
+├── requirements.txt  .env.example  README.md
+├── docs/LEARNING_GUIDE.md      # plain-language tour: read this first if the code feels like a lot
 ├── config/
-│   ├── sources.yml            # endpoints, params, rate limits per source
-│   ├── skills.yml             # skill dictionary: name, aliases, category
-│   └── locations.yml          # city/alias mapping, currency rates
-├── dags/
-│   └── jobpulse_daily.py      # the single DAG (TaskFlow API)
+│   ├── sources.yml             # endpoints, page limits, rate limits per source
+│   ├── skills.yml              # ~87 skills with aliases and ambiguity rules
+│   └── locations.yml           # cities/states/countries, aliases, FX table, Adzuna country codes
+├── dags/jobpulse_daily.py      # the Airflow DAG (thin wrapper over jobpulse.pipeline)
 ├── src/jobpulse/
-│   ├── extract/
-│   │   ├── base.py            # abstract Extractor
-│   │   ├── adzuna.py
-│   │   ├── remoteok.py
-│   │   └── hn_hiring.py
-│   ├── transform/
-│   │   ├── clean.py           # text cleaning, dedupe, type coercion
-│   │   ├── salary.py          # parsing, currency conversion
-│   │   ├── location.py        # city normalization, remote detection
-│   │   └── skills.py          # dictionary + NLP skill extraction
-│   ├── load/
-│   │   ├── staging.py
-│   │   └── warehouse.py       # upserts into dim/fact/bridge
-│   ├── quality/
-│   │   ├── expectations/      # Great Expectations suites
-│   │   └── checks.sql         # plain SQL assertions
-│   └── utils/ (db.py, logging.py, dates.py)
-├── sql/
-│   ├── 01_schemas.sql
-│   ├── 02_dimensions.sql
-│   ├── 03_fact_bridge.sql
-│   ├── 04_indexes.sql
-│   └── 05_marts_views.sql
-├── scripts/
-│   ├── backfill.py            # python scripts/backfill.py --start 2026-11-01 --end 2026-11-07
-│   └── seed_dim_date.py
-├── tests/
-├── data/raw/                  # gitignored
-└── docs/                      # architecture diagram, dashboard screenshots, demo GIF
+│   ├── pipeline.py             # every pipeline step as a plain function + a CLI
+│   ├── extract/                # base.py, http.py (retries, rate limit), adzuna.py, remoteok.py, hn_hiring.py
+│   ├── transform/              # parse.py, clean.py, salary.py, location.py, skills.py, build.py
+│   ├── load/                   # staging.py, warehouse.py (upserts, dedupe marking)
+│   ├── quality/                # checks.py (gates), ge_checks.py (optional Great Expectations)
+│   └── utils/                  # config, db, dates, logging, alerts
+├── sql/                        # 01 schemas .. 06 marts views (all idempotent)
+├── scripts/                    # backfill.py, seed_dim_date.py
+├── tests/                      # unit tests + end-to-end test on real Postgres
+└── data/raw/                   # gitignored raw JSON per source per date
 ```
-
 ---
 
 ## 5. Data Sources
@@ -247,6 +225,8 @@ CREATE TABLE dw.fact_postings (
   salary_is_estimated BOOLEAN,
   description TEXT,
   url TEXT,
+  is_tech BOOLEAN NOT NULL DEFAULT TRUE,        -- FALSE for non-tech ads (e.g. a sales role)
+  is_duplicate BOOLEAN NOT NULL DEFAULT FALSE,  -- same job already counted (same content_hash)
   UNIQUE (source_key, source_posting_id)   -- the idempotency key
 );
 
@@ -292,8 +272,9 @@ A posting seen on 5 consecutive days stays as **one row**; only `last_seen_date_
 3. **Salary:** parse ranges and units (per year/month/hour), convert to USD with a static monthly rate table, flag estimated values.
 4. **Title and seniority:** normalize titles, derive seniority via keyword rules.
 5. **Dedupe:**
-   - Within source: on `(source, source_posting_id)`.
-   - Across sources: `content_hash = sha256(normalized_title + company_norm + city)`; the same job reposted on two boards is counted once, keeping the richest record.
+   - Within a batch: on `(source, source_posting_id)`, keeping the richest copy.
+   - Across sources and days: `content_hash = sha256(normalized_title + company_norm + city)`; the same job on two boards is counted once (see Duplicate marking below).
+   - **Tech filter:** `is_tech` is FALSE for ads tagged non-tech by the source or with no tech signal (no skill found and no tech word in the title). Real example from the data: RemoteOK's "Appointment Setter" is tagged `non tech`.
 6. **Skills:** see section 8.
 
 ### 7.4 Load
@@ -304,12 +285,14 @@ A posting seen on 5 consecutive days stays as **one row**; only `last_seen_date_
 INSERT INTO dw.fact_postings (...)
 VALUES (...)
 ON CONFLICT (source_key, source_posting_id) DO UPDATE
-SET last_seen_date_key = EXCLUDED.last_seen_date_key,
-    salary_min_usd     = COALESCE(EXCLUDED.salary_min_usd, dw.fact_postings.salary_min_usd),
-    description        = EXCLUDED.description;
+SET first_seen_date_key = LEAST(dw.fact_postings.first_seen_date_key, EXCLUDED.first_seen_date_key),
+    last_seen_date_key  = GREATEST(dw.fact_postings.last_seen_date_key, EXCLUDED.last_seen_date_key),
+    salary_min_usd      = COALESCE(EXCLUDED.salary_min_usd, dw.fact_postings.salary_min_usd),
+    description         = EXCLUDED.description;  -- (LEAST/GREATEST make out-of-order backfills safe)
 ```
 - Bridge rows for a re-processed posting are deleted and re-inserted inside the same transaction.
-- The whole load runs in **one transaction per source per run date**: it either fully succeeds or fully rolls back.
+- The whole load runs in **one transaction per run date**: it either fully succeeds or fully rolls back.
+- **Duplicate marking** is a set-based SQL step after the upsert: rows sharing a `content_hash` are ranked (has salary, longest description, earliest seen) and everything but the best is flagged `is_duplicate`. Marts ignore flagged rows.
 
 ### 7.5 Quality gate
 - Runs after load. A failed check fails the DAG run and fires an alert. See section 10.
@@ -318,61 +301,72 @@ SET last_seen_date_key = EXCLUDED.last_seen_date_key,
 
 ## 8. Skill Extraction (NLP)
 
-Two tiers, so the pipeline works on day 3 and gets smarter by day 6.
+Two tiers, both implemented in `transform/skills.py`.
 
-**Tier 1: Dictionary matcher (baseline, always on)**
-- `config/skills.yml` holds ~150 canonical skills with aliases (`postgres`, `postgresql`, `psql` map to `postgresql`).
-- spaCy `PhraseMatcher` on lowercased, lemmatized tokens.
-- Handles tricky tokens: `C++`, `C#`, `.NET`, `Node.js`, and ambiguous words like `Go` or `R` (require context such as nearby "programming", "language", or tech-stack sections).
-- Confidence = 1.0, method = `dictionary`.
+**Tier 1: dictionary matcher (always on)**
+- `config/skills.yml` holds ~87 canonical skills with aliases (`postgres`, `psql` map to `postgresql`).
+- Word-boundary **regexes**, not spaCy's tokenizer, because tokenizers split `C++`, `C#`, `.NET`, `Node.js` and `CI/CD`. Lookarounds stop `java` matching inside `javascript` and `sql` inside `mysql`/`nosql`; `ASP.NET` yields `asp.net`, not `.net`.
+- Ambiguous English words (`Go`, `R`, `Excel`, `Swift`, `Spark`) match only in exact case **and** only when the text has programming context, and not in phrases like "Go to market" or "Excel in a fast-paced...".
+- Input is title + cleaned description + source tags. Confidence 1.0, method `dictionary`.
 
-**Tier 2: NLP expansion (stretch, switchable by config)**
-- spaCy NER / a skill-extraction model over sentences in "Requirements" or "Qualifications" sections to discover skills **not** in the dictionary.
-- Candidates are embedded and matched to the nearest canonical skill by cosine similarity above a threshold; unmatched candidates go to a `skill_candidates` review table instead of polluting `dim_skill`.
-- Confidence = similarity score, method = `ner` or `embedding`.
+**Tier 2: discovery (on by default, `JOBPULSE_NLP_TIER=off` disables)**
+- Looks at requirement-style phrases ("experience with X, Y and Z", "proficient in...", "familiar with...").
+- Items that are near-misses of a known skill (`Postgre SQL` vs `postgresql`, similarity >= 0.86) are added with method `fuzzy` and the similarity as confidence.
+- Capitalised/symbol-bearing items the dictionary does not know go to `dw.skill_candidates` (a review queue with a nearest-skill hint) instead of polluting `dim_skill`. You review it and promote good ones into `skills.yml`.
 
-**Evaluation.** Hand-label ~50 postings, then report precision/recall for each tier in the README. This single table is a strong interview talking point.
+**Not implemented (and why):** embedding similarity / a trained NER model. They add a heavy dependency (hundreds of MB, slow on an 8 GB machine) for a modest recall gain over fuzzy matching plus a human-reviewed queue. Listed in the roadmap.
+
+**Evaluation (to do after your first real run).** Hand-label ~50 postings and fill in:
 
 | Tier | Precision | Recall |
 |---|---|---|
 | Dictionary | _fill in_ | _fill in_ |
-| Dictionary + NLP | _fill in_ | _fill in_ |
+| Dictionary + discovery | _fill in_ | _fill in_ |
 
 ---
 
 ## 9. Orchestration (Airflow)
 
-**One DAG, `jobpulse_daily`**, scheduled `@daily`, `catchup=True` for backfills, `max_active_runs=1`.
+**One DAG, `jobpulse_daily`**, `@daily`, `max_active_runs=1`, `catchup=False`.
 
 ```
-start
-  ├── extract_adzuna ──┐
-  ├── extract_remoteok ├──> stage_all ──> transform ──> load_warehouse ──> quality_checks ──> refresh_marts ──> end
-  └── extract_hn ──────┘
+extract_adzuna ───┐
+extract_remoteok ─┼─> check_extract -> stage -> check_staging -> load -> check_load -> refresh_marts
+extract_hn_hiring ┘
 ```
 
-- Extract tasks run in **parallel**; one source failing does not block the others from being extracted, but downstream tasks use `trigger_rule="all_done"` plus a check that at least 2 of 3 sources succeeded, so a single flaky source degrades gracefully instead of killing the day.
-- `retries=3`, exponential backoff, `retry_exponential_backoff=True`.
-- `on_failure_callback` sends an email/Slack webhook alert.
-- Tasks take `{{ ds }}` (logical date) as the only time input, which makes every task deterministic and replayable.
-- Heavy data never goes through XCom; tasks pass **file paths and row counts** only.
-- Backfill: `airflow dags backfill -s 2026-11-01 -e 2026-11-07 jobpulse_daily` or `scripts/backfill.py`.
+- Extract tasks run in **parallel**. `check_extract` uses `trigger_rule="all_done"`, so it runs even if a source failed; the gate then decides whether enough sources (`JOBPULSE_MIN_SOURCES`, default 2) produced data. One flaky source degrades the day instead of killing it.
+- `retries=3` with exponential backoff on tasks; **quality-gate tasks have `retries=0`** (retrying bad data does not fix it).
+- `on_failure_callback` posts to a Slack-compatible webhook if `ALERT_WEBHOOK_URL` is set.
+- The only time input is the logical date `ds`, so every task is deterministic and re-runnable.
+- Tasks pass small dicts (paths, counts) through XCom, never data.
+- Every task is a thin wrapper over a function in `jobpulse.pipeline`, so you can run everything without Airflow: `make run-day DATE=2026-11-29`.
 
-> **Note on backfills:** Adzuna/RemoteOK return *current* listings, not historical ones. "Backfill" here re-processes stored raw files or re-runs transform/load for past dates; true historical API backfill is only possible for HN (monthly threads are archived). See [Known Limitations](#15-known-limitations).
+**Backfill:** `make backfill START=2026-11-01 END=2026-11-07` (through Airflow) or add `--no-airflow` in `scripts/backfill.py` for a plain loop.
+
+> **Backfill limits (honest):** RemoteOK and Adzuna only return *current* listings. For a past date, `run_extract` never re-fetches them (that would label today's data with an old date and corrupt `first_seen`); it reuses stored raw files if they exist, otherwise skips. HN threads are historical, so HN backfills fully. Backfill is also order-safe: `first_seen` uses `LEAST` and `last_seen` uses `GREATEST`.
 
 ---
 
 ## 10. Data Quality
 
-Checks run at three points:
+Every check is stored in `dw.quality_results` (visible in the `marts.pipeline_health` view). Any `fail` raises `QualityGateError`, fails the DAG run and fires the alert.
 
-| Stage | Check | Tool | On failure |
-|---|---|---|---|
-| After extract | HTTP success, non-empty payload, row count within ±50% of the 7-day average | Python | Retry, then fail task |
-| After staging | Schema/dtype validation, required fields non-null, reject rate < 5% | Great Expectations | Fail run |
-| After load | No duplicate `(source, source_posting_id)`; no orphan foreign keys; salary_min <= salary_max; posted date not in the future; fact row count >= previous day's active count x 0.5 | SQL assertions | Fail run + alert |
+| Stage | Check | Fails when |
+|---|---|---|
+| extract | `records_nonzero` per source | a source returned 0 records |
+| extract | `volume_vs_7d_avg` per source | today < 50% of the last 7 runs' average (warns above 150%) |
+| extract | `min_sources_succeeded` | fewer than `JOBPULSE_MIN_SOURCES` sources produced data |
+| staging | `rows_loaded`, `reject_rate` per source | no rows, or rejects above the limit (5%; 30% for HN, which is free text) |
+| staging | `required_fields_non_null` | any row without id or title |
+| staging | optional `ge:*` suite | Great Expectations expectations fail (see below) |
+| load | `active_postings_on_run_date` | nothing active on the run date |
+| load | `no_duplicate_source_ids`, `first_seen_not_after_last_seen`, `salary_min_not_above_max`, `fact_company_fk_valid` | any violating row |
+| load | `posted_date_not_in_future` | posted more than 2 days after the run date |
+| load | `active_postings_not_collapsing` | active postings drop below 50% of yesterday's (once there are 20+) |
+| load | `tech_postings_with_skills` | warns if under 30% of tech postings have a skill |
 
-Results are persisted to `dw.quality_results` (check name, run date, status, value), which also powers a "pipeline health" dashboard tab.
+**Great Expectations (optional):** `quality/ge_checks.py` runs declarative expectations over staged rows when `great_expectations==0.18.22` is installed and `JOBPULSE_USE_GE=on`. It is off by default so the Airflow image stays light and free of dependency clashes.
 
 ---
 
@@ -468,20 +462,21 @@ Each decision lists **what was chosen, why, what else could have been used, and 
 - **Why:** Job postings change slowly; daily freshness is enough.
 - **Alternatives:** Kafka + stream processing (valuable skill, solves a problem this data does not have).
 
-### D17. Dictionary-first skill extraction, NLP as a second tier
-- **Why:** A curated dictionary is fast, deterministic, explainable, and measurable. NLP then adds *recall* on unseen skills with confidence scores and a review queue.
-- **Alternatives:** Regex only (brittle on `C++`, `Go`), LLM-based extraction (high accuracy and flexible, but per-posting cost, latency, nondeterminism), pretrained skill-NER models (good but dependent on model quality and licensing), TF-IDF keyword extraction (finds frequent terms, not necessarily skills).
-- **Trade-off:** Dictionary needs maintenance; NLP tier adds dependencies and needs evaluation.
+### D17. Dictionary-first skill extraction, with a fuzzy discovery tier
+- **Why:** A curated dictionary is fast, deterministic, explainable and measurable. The second tier adds *recall* without risking precision: near-misses map to known skills, and unknown candidates wait in a review queue for a human.
+- **Why regex instead of spaCy for tier 1:** tokenizers split `C++`, `C#`, `.NET`, `Node.js`, `CI/CD`; word-boundary regexes with lookarounds handle them exactly. Ambiguous words (`Go`, `R`, `Excel`) need case plus context rules anyway.
+- **Alternatives:** LLM-based extraction (accurate and flexible, but per-posting cost, latency, nondeterminism), pretrained skill-NER or embedding models (better recall on unseen skills, but hundreds of MB and slow on small machines), TF-IDF keywords (finds frequent terms, not necessarily skills).
+- **Trade-off:** The dictionary needs maintenance (the review queue is the maintenance loop); fuzzy matching can occasionally map wrongly, so its confidence is stored and filterable.
 
 ### D18. Salary normalization to USD with a static rate table
 - **Why:** Comparisons across sources and countries need one currency; a versioned monthly rate table keeps runs deterministic.
 - **Alternatives:** Live FX API (more accurate, adds a dependency and makes reruns non-reproducible), keep local currency (no cross-country comparison).
 - **Also:** `salary_is_estimated` flags Adzuna's modeled salaries so they are not mixed silently with posted salaries.
 
-### D19. Great Expectations plus plain SQL checks
-- **Why:** Great Expectations gives declarative, reportable batch validation (a recognizable tool); SQL assertions cover relational integrity checks that are easiest to write in SQL.
-- **Alternatives:** Pandera (lightweight DataFrame schemas), dbt tests (excellent if dbt is adopted), Soda Core (YAML-based checks), custom asserts only (fast to write, little reporting).
-- **Trade-off:** Great Expectations has a learning curve and verbose config.
+### D19. Python/SQL quality gates, with optional Great Expectations
+- **Why:** Gates written as plain functions and SQL are easy to read, test and run anywhere; results are persisted in `dw.quality_results` and exposed as a Pipeline Health view. Great Expectations adds declarative, reportable validation over staged rows and is an optional module because it is heavy and dependency-sensitive inside the Airflow image.
+- **Alternatives:** Pandera (lightweight DataFrame schemas), dbt tests (excellent if dbt is adopted), Soda Core (YAML checks), asserts only (fast, no history).
+- **Trade-off:** Hand-written gates do not generate GE's HTML data docs; GE has a learning curve and verbose config.
 
 ### D20. Metabase for BI
 - **Why:** Runs in one container, connects to Postgres in minutes, and is good enough for clean dashboards, which keeps effort on the pipeline.
@@ -502,6 +497,18 @@ Each decision lists **what was chosen, why, what else could have been used, and 
 ### D24. Respectful data collection
 - **Why:** API terms, rate limits, and attribution are honored (RemoteOK attribution, Adzuna quotas, HN public API). Only data needed for analytics is stored.
 - **Alternative rejected:** Aggressive scraping of sites that prohibit it.
+
+### D25. Source-aware backfill (never fetch "now" and call it "then")
+- **Why:** Adzuna and RemoteOK return only current listings. Fetching today and labelling it with an old date would corrupt `first_seen`. So extraction for past dates reuses stored raw files or skips; only HN (historical threads) is re-fetched.
+- **Alternatives:** Always fetch (simple, wrong history), refuse backfills entirely (safe, unhelpful), snapshot the raw layer daily and replay it (this is what the raw layer enables).
+
+### D26. `is_tech` filter and `is_duplicate` flag instead of deleting rows
+- **Why:** Non-tech and duplicate postings stay in the fact table (auditable, reversible if a rule changes) but marts exclude them. Deleting would lose information and break idempotent re-runs.
+- **Alternatives:** Drop at ingestion (smaller tables, irreversible), separate tables (more joins).
+
+### D27. Pipeline logic as plain functions, Airflow as a thin wrapper
+- **Why:** `jobpulse.pipeline` runs without Airflow (`make run-day`) and is unit/integration-testable; DAG tasks just call it. Debugging a failed day does not require the scheduler.
+- **Alternatives:** Logic inside operators/DAG file (less code, hard to test), BashOperator calling scripts (loose coupling, poor error handling).
 
 ---
 
@@ -527,11 +534,10 @@ docker compose --profile bi up -d        # add Metabase when you need the dashbo
 
 **Run the pipeline**
 ```bash
-# trigger today's run
-docker compose exec airflow airflow dags trigger jobpulse_daily
-
-# backfill a date range
-python scripts/backfill.py --start 2026-11-01 --end 2026-11-07
+make run-day DATE=2026-11-29              # whole pipeline for one date, without Airflow
+docker compose exec airflow-scheduler airflow dags trigger jobpulse_daily   # or through Airflow
+make backfill START=2026-11-01 END=2026-11-07
+make migrate                              # apply sql/*.sql to a database that already existed
 ```
 
 **Run an extractor by hand** (writes to `data/raw/<source>/<date>/`)
@@ -542,24 +548,22 @@ docker compose exec airflow-scheduler python -m jobpulse.extract.cli adzuna   --
 
 **Verify idempotency**
 ```bash
-python scripts/backfill.py --start 2026-11-27 --end 2026-11-27   # run twice
-docker compose exec postgres psql -U jobpulse -c \
-  "SELECT source_key, source_posting_id, COUNT(*) FROM dw.fact_postings GROUP BY 1,2 HAVING COUNT(*) > 1;"
-# expected: 0 rows
+make run-day DATE=2026-11-29 && make run-day DATE=2026-11-29   # run twice
+make psql
+SELECT source_key, source_posting_id, COUNT(*) FROM dw.fact_postings GROUP BY 1,2 HAVING COUNT(*) > 1;  -- 0 rows
 ```
 
 ---
 
 ## 14. Testing
 
-- **Unit tests:** salary parser, location normalizer, skill matcher (including `C++`, `Go`, `R` edge cases), hash dedupe.
-- **Contract tests:** each extractor against saved sample payloads (no network).
-- **Integration test:** run the load twice against a test Postgres and assert identical row counts (idempotency).
-- **Data quality tests:** run on fixture data containing intentionally bad rows to confirm checks fail.
+`make test` runs everything inside the Airflow container (54 tests):
+- **Transform unit tests:** HTML stripping, company/title normalization, seniority, salary (currency, period, swapped and absurd values), location (aliases, remote, short-alias rules), skills (`C++`, `ASP.NET` vs `.NET`, `nosql` vs `sql`, ambiguous `Go`/`R`/`Excel`), skill discovery.
+- **Contract tests:** parsers and extractors against fixtures, including two **real** postings captured from the live APIs (no network needed).
+- **HTTP tests:** retry on 5xx/connection errors, no retry on 4xx, `Retry-After`, rate limiting.
+- **End-to-end test on a real throwaway Postgres database:** load twice with identical counts, next-day `last_seen` extension, out-of-order backfill, cross-source duplicate flagged, non-tech excluded from marts, quality results recorded, gate fails loudly.
 
-```bash
-pytest -q
-```
+The end-to-end test creates and drops a database named `jobpulse_test`; it never touches your real data.
 
 ---
 
@@ -568,7 +572,10 @@ pytest -q
 - Job APIs expose **current** listings, so historical trends only accumulate from when the pipeline starts (HN archives excepted).
 - Adzuna salaries are frequently estimated, not posted; flagged but still noisy.
 - Exact-hash dedupe misses reworded reposts.
-- Skill dictionary needs periodic updates; the NLP tier produces candidates that require review.
+- Skill dictionary needs periodic updates; the discovery tier produces candidates that require review.
+- Location parsing only knows the cities, states and countries listed in `config/locations.yml`; others stay NULL (many postings give no city at all, so salary-by-city rests on fewer postings than the total).
+- HN postings are free text; the `Company | Role | Location` header convention is followed by most but not all comments (the rest are rejected and counted).
+- The HN extractor was verified against fixtures only; the live Algolia response shape is the first thing to check on your first real run.
 - A static FX table ignores currency movement within a month.
 - Free API tiers cap volume, so coverage is a sample of the market, not the market.
 
@@ -585,21 +592,19 @@ pytest -q
 
 ---
 
-## 17. 7-Day Build Plan
+## 17. Implementation Status
 
-Full scope in a week is aggressive, so the plan is sequenced to keep a working end-to-end pipeline from day 3 and layer the rest on top.
-
-| Day | Focus | Done when |
-|---|---|---|
-| 1 | Repo, Docker Compose (Postgres), Adzuna and RemoteOK extractors, raw JSON layer | Both sources write raw files for a date |
-| 2 | HN extractor, schema DDL, staging load, clean/location/salary transforms | Staging tables populated for all 3 sources |
-| 3 | Dedupe, dictionary skill extraction, warehouse upserts | **End-to-end run works; second run adds 0 duplicates** |
-| 4 | Airflow DAG (parallel extracts, retries, alerts, `{{ ds }}`), backfill script | DAG green in the UI; backfill works |
-| 5 | Data quality (Great Expectations + SQL), `quality_results` table, reject handling | A deliberately bad file fails the run |
-| 6 | NLP tier, skill evaluation table, marts views, Metabase dashboard | 4 dashboard tabs live |
-| 7 | pytest suite, README stats, screenshots, demo GIF, cleanup | Fresh clone runs with `docker compose up` |
-
-**Risk order (most likely to slip):** Airflow setup, the NLP tier, Great Expectations config. If any slips, the pipeline from day 3 still stands, and the README should record what remains in progress rather than overstate it.
+| Area | Status |
+|---|---|
+| Docker stack, schema, marts views | done, tested against Postgres 16 |
+| Extractors: RemoteOK, Adzuna | done, verified live (100 and 200 records) |
+| Extractor: HN "Who is hiring" | done, tested with fixtures; **not yet run live** |
+| Staging, transforms, skills (2 tiers), warehouse upserts, duplicate marking | done, 54 tests |
+| Quality gates (extract / staging / load) + persisted results | done |
+| Airflow DAG with parallel extracts, gates, alerts | done; parse-checked, **first scheduled run is yours to watch** |
+| Great Expectations suite | optional module, off by default |
+| Metabase dashboard | **you build the charts** (see docs/LEARNING_GUIDE.md, "Dashboard") |
+| README stats, skill precision/recall, demo GIF | **after you have a few days of data** |
 
 ---
 

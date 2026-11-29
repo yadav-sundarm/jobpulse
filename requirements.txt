@@ -2,11 +2,10 @@
 # Airflow's official constraints file, which pins compatible versions.
 pandas
 requests
-tenacity
 psycopg2-binary
 pyyaml
 python-dotenv
-spacy
-# Day 5: uncomment after the base pipeline works
-# great_expectations
 pytest
+# Optional (see src/jobpulse/quality/ge_checks.py): declarative data validation.
+# Verified with Airflow 2.9.3 on Python 3.12; enable with JOBPULSE_USE_GE=on.
+# great_expectations==0.18.22

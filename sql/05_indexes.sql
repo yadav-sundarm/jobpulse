@@ -6,3 +6,4 @@ CREATE INDEX IF NOT EXISTS ix_fact_seen_range  ON dw.fact_postings (first_seen_d
 CREATE INDEX IF NOT EXISTS ix_bridge_skill     ON dw.bridge_posting_skill (skill_key);
 CREATE INDEX IF NOT EXISTS ix_quality_run      ON dw.quality_results (run_date, stage);
 CREATE INDEX IF NOT EXISTS ix_rejects_run      ON staging.rejects (run_date, source);
+CREATE INDEX IF NOT EXISTS ix_fact_flags ON dw.fact_postings (is_duplicate, is_tech);

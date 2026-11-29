@@ -21,4 +21,4 @@ def test_configs_load():
 
 def test_sql_files_present_and_ordered():
     files = sorted(p.name for p in (ROOT / "sql").glob("*.sql"))
-    assert files == sorted(files) and len(files) == 5
+    assert files == sorted(files) and len(files) == 6

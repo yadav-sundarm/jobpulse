@@ -73,6 +73,7 @@ def test_adzuna_paginates_until_count_reached_for_each_term(monkeypatch):
     cfg = config.load_yaml("sources.yml")["adzuna"]
     monkeypatch.setitem(cfg, "search_terms", ["data analyst", "backend developer"])
     monkeypatch.setitem(cfg, "results_per_page", 2)
+    monkeypatch.setitem(cfg, "max_pages", 10)
     monkeypatch.setitem(cfg, "rate_limit_per_minute", 0)
     # term 1: 3 results total -> page1 (2), page2 (1) -> stop; term 2: 1 result -> page1 -> stop
     s = FakeSession([adzuna_page(2, 3), adzuna_page(1, 3), adzuna_page(1, 1)])

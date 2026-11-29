@@ -30,11 +30,17 @@ x-airflow-common: &airflow-common
     ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
     JOBPULSE_DATA_DIR: /opt/airflow/data
     JOBPULSE_CONFIG_DIR: /opt/airflow/config
+    JOBPULSE_SQL_DIR: /opt/airflow/sql
+    JOBPULSE_MIN_SOURCES: ${JOBPULSE_MIN_SOURCES:-2}
+    JOBPULSE_NLP_TIER: ${JOBPULSE_NLP_TIER:-on}
   volumes:
     - ./dags:/opt/airflow/dags
     - ./src:/opt/airflow/src
     - ./config:/opt/airflow/config
     - ./data:/opt/airflow/data
+    - ./tests:/opt/airflow/tests
+    - ./scripts:/opt/airflow/scripts
+    - ./sql:/opt/airflow/sql:ro
     - ./airflow_logs:/opt/airflow/logs
   depends_on:
     postgres:

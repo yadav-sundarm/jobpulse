@@ -24,13 +24,19 @@ class Extractor(ABC):
     """
 
     source: str  # e.g. "adzuna"
+    # True if the source can return data for a past date (HN threads can; "current listings" APIs cannot)
+    supports_history: bool = False
 
     def __init__(self, session: requests.Session | None = None, sleep=time.sleep):
         self.session = session or requests.Session()
         self.sleep = sleep
 
+    def raw_path(self, run_date: str | date) -> Path:
+        """Where this source's raw files for a date live (does not create anything)."""
+        return data_dir() / "raw" / self.source / to_date(run_date).isoformat()
+
     def raw_dir(self, run_date: str | date) -> Path:
-        path = data_dir() / "raw" / self.source / to_date(run_date).isoformat()
+        path = self.raw_path(run_date)
         path.mkdir(parents=True, exist_ok=True)
         return path
 

@@ -1,55 +1,101 @@
-# name: canonical skill; aliases are matched case-insensitively
+# name: canonical skill name (also matched unless match_name: false)
+# aliases: other spellings, matched case-insensitively on word boundaries
+# ambiguous_aliases: spellings that are also ordinary English words; matched only in
+#   this exact case AND only when the text has programming context (see context_words)
+context_words: [developer, engineer, engineering, programming, language, backend, frontend,
+  software, stack, framework, analytics, data, scientist, statistical, statistics, coding, library]
 skills:
+  # --- languages ---
   - {name: python, category: language, aliases: [python3]}
   - {name: java, category: language, aliases: []}
   - {name: javascript, category: language, aliases: [js, ecmascript]}
-  - {name: typescript, category: language, aliases: [ts]}
+  - {name: typescript, category: language, aliases: []}
   - {name: c++, category: language, aliases: [cpp]}
   - {name: c#, category: language, aliases: [csharp]}
-  - {name: go, category: language, aliases: [golang]}
+  - {name: go, category: language, match_name: false, aliases: [golang], ambiguous_aliases: ["Go"]}
   - {name: rust, category: language, aliases: []}
-  - {name: r, category: language, aliases: []}
+  - {name: r, category: language, match_name: false, aliases: [], ambiguous_aliases: ["R"]}
   - {name: scala, category: language, aliases: []}
+  - {name: kotlin, category: language, aliases: []}
+  - {name: swift, category: language, match_name: false, aliases: [], ambiguous_aliases: ["Swift"]}
+  - {name: php, category: language, aliases: []}
+  - {name: ruby, category: language, aliases: []}
   - {name: sql, category: language, aliases: []}
   - {name: bash, category: language, aliases: [shell scripting]}
+  - {name: html, category: language, aliases: [html5]}
+  - {name: css, category: language, aliases: [css3]}
+  # --- frameworks ---
   - {name: react, category: framework, aliases: [react.js, reactjs]}
-  - {name: node.js, category: framework, aliases: [nodejs, node]}
-  - {name: express, category: framework, aliases: [express.js, expressjs]}
+  - {name: next.js, category: framework, aliases: [nextjs]}
+  - {name: node.js, category: framework, aliases: [nodejs]}
+  - {name: express.js, category: framework, aliases: [expressjs, express js]}
+  - {name: nestjs, category: framework, aliases: [nest.js]}
   - {name: django, category: framework, aliases: []}
   - {name: flask, category: framework, aliases: []}
   - {name: fastapi, category: framework, aliases: []}
-  - {name: spring boot, category: framework, aliases: [springboot, spring]}
-  - {name: angular, category: framework, aliases: []}
+  - {name: spring boot, category: framework, aliases: [springboot, spring framework]}
+  - {name: laravel, category: framework, aliases: []}
+  - {name: ruby on rails, category: framework, aliases: [rails]}
+  - {name: angular, category: framework, aliases: [angularjs]}
   - {name: vue, category: framework, aliases: [vue.js, vuejs]}
+  - {name: .net, category: framework, aliases: [dotnet, .net core]}
+  - {name: asp.net, category: framework, aliases: [asp.net core]}
+  - {name: flutter, category: framework, aliases: []}
+  - {name: android, category: framework, aliases: []}
+  - {name: tailwind, category: framework, aliases: [tailwindcss, tailwind css]}
+  - {name: bootstrap, category: framework, aliases: []}
+  - {name: jquery, category: framework, aliases: []}
+  - {name: redux, category: framework, aliases: []}
+  # --- databases ---
   - {name: postgresql, category: database, aliases: [postgres, psql]}
   - {name: mysql, category: database, aliases: []}
+  - {name: sql server, category: database, aliases: [mssql, ms sql]}
+  - {name: oracle, category: database, aliases: [oracle db, oracle database]}
+  - {name: sqlite, category: database, aliases: []}
   - {name: mongodb, category: database, aliases: [mongo]}
+  - {name: dynamodb, category: database, aliases: []}
   - {name: redis, category: database, aliases: []}
   - {name: elasticsearch, category: database, aliases: [elastic search]}
+  - {name: firebase, category: database, aliases: []}
+  - {name: nosql, category: database, aliases: []}
   - {name: snowflake, category: database, aliases: []}
   - {name: bigquery, category: database, aliases: [big query]}
+  # --- data / devops tools ---
   - {name: airflow, category: tool, aliases: [apache airflow]}
-  - {name: spark, category: tool, aliases: [pyspark, apache spark]}
+  - {name: spark, category: tool, match_name: false, aliases: [pyspark, apache spark], ambiguous_aliases: ["Spark"]}
+  - {name: hadoop, category: tool, aliases: []}
+  - {name: hive, category: tool, aliases: [apache hive]}
   - {name: kafka, category: tool, aliases: [apache kafka]}
+  - {name: rabbitmq, category: tool, aliases: []}
   - {name: dbt, category: tool, aliases: []}
   - {name: docker, category: tool, aliases: []}
   - {name: kubernetes, category: tool, aliases: [k8s]}
-  - {name: git, category: tool, aliases: []}
+  - {name: jenkins, category: tool, aliases: []}
+  - {name: ansible, category: tool, aliases: []}
   - {name: terraform, category: tool, aliases: []}
+  - {name: git, category: tool, aliases: [github, gitlab]}
+  - {name: linux, category: tool, aliases: []}
+  - {name: jira, category: tool, aliases: []}
+  - {name: selenium, category: tool, aliases: []}
   - {name: tableau, category: tool, aliases: []}
   - {name: power bi, category: tool, aliases: [powerbi]}
+  - {name: looker, category: tool, aliases: []}
+  - {name: excel, category: tool, match_name: false, aliases: [microsoft excel, ms excel, advanced excel], ambiguous_aliases: ["Excel"]}
+  # --- libraries ---
   - {name: pandas, category: library, aliases: []}
   - {name: numpy, category: library, aliases: []}
   - {name: scikit-learn, category: library, aliases: [sklearn, scikit learn]}
   - {name: tensorflow, category: library, aliases: []}
   - {name: pytorch, category: library, aliases: []}
+  # --- cloud ---
   - {name: aws, category: cloud, aliases: [amazon web services]}
   - {name: azure, category: cloud, aliases: [microsoft azure]}
   - {name: gcp, category: cloud, aliases: [google cloud, google cloud platform]}
-  - {name: rest api, category: concept, aliases: [restful, rest apis]}
+  # --- concepts ---
+  - {name: rest api, category: concept, aliases: [restful, rest apis, restful api]}
   - {name: graphql, category: concept, aliases: []}
   - {name: microservices, category: concept, aliases: [microservice]}
   - {name: ci/cd, category: concept, aliases: [cicd, continuous integration]}
   - {name: machine learning, category: concept, aliases: [ml]}
-  - {name: etl, category: concept, aliases: [elt, data pipelines]}
+  - {name: etl, category: concept, aliases: [data pipelines, data pipeline]}
   - {name: data modeling, category: concept, aliases: [data modelling]}

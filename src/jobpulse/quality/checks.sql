@@ -1,1 +1,0 @@
--- SQL assertions for the post-load quality gate (Day 5)

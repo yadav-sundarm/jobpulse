@@ -1,9 +1,11 @@
+-- Marts only count postings that are tech-relevant and not duplicates.
 -- A posting counts as "active" on every date between first_seen and last_seen.
 CREATE OR REPLACE VIEW marts.skill_demand_daily AS
 WITH active AS (
   SELECT d.full_date, f.posting_key
   FROM dw.fact_postings f
   JOIN dw.dim_date d ON d.date_key BETWEEN f.first_seen_date_key AND f.last_seen_date_key
+  WHERE f.is_tech AND NOT f.is_duplicate
 ),
 totals AS (
   SELECT full_date, COUNT(*) AS total_active FROM active GROUP BY full_date
@@ -11,7 +13,7 @@ totals AS (
 SELECT a.full_date,
        s.skill_name,
        s.category,
-       COUNT(DISTINCT a.posting_key)                                  AS postings,
+       COUNT(DISTINCT a.posting_key)                                    AS postings,
        ROUND(100.0 * COUNT(DISTINCT a.posting_key) / t.total_active, 2) AS pct_of_active
 FROM active a
 JOIN dw.bridge_posting_skill b ON b.posting_key = a.posting_key
@@ -29,6 +31,7 @@ SELECT l.city,
 FROM dw.fact_postings f
 JOIN dw.dim_location l ON l.location_key = f.location_key
 WHERE f.salary_min_usd IS NOT NULL AND f.salary_max_usd IS NOT NULL AND l.city IS NOT NULL
+  AND f.is_tech AND NOT f.is_duplicate
 GROUP BY l.city, f.seniority;
 
 CREATE OR REPLACE VIEW marts.top_companies AS
@@ -38,6 +41,7 @@ SELECT c.company_display,
 FROM dw.fact_postings f
 JOIN dw.dim_company c ON c.company_key = f.company_key
 LEFT JOIN dw.bridge_posting_skill b ON b.posting_key = f.posting_key
+WHERE f.is_tech AND NOT f.is_duplicate
 GROUP BY c.company_display;
 
 CREATE OR REPLACE VIEW marts.remote_share_weekly AS
@@ -47,6 +51,7 @@ SELECT d.year, d.iso_week,
 FROM dw.fact_postings f
 JOIN dw.dim_date d     ON d.date_key = f.first_seen_date_key
 JOIN dw.dim_location l ON l.location_key = f.location_key
+WHERE f.is_tech AND NOT f.is_duplicate
 GROUP BY d.year, d.iso_week;
 
 CREATE OR REPLACE VIEW marts.postings_per_day_by_source AS
@@ -54,4 +59,12 @@ SELECT d.full_date, s.source_name, COUNT(*) AS new_postings
 FROM dw.fact_postings f
 JOIN dw.dim_date d   ON d.date_key = f.first_seen_date_key
 JOIN dw.dim_source s ON s.source_key = f.source_key
+WHERE f.is_tech AND NOT f.is_duplicate
 GROUP BY d.full_date, s.source_name;
+
+-- Pipeline Health tab: latest result per (run_date, stage, check)
+CREATE OR REPLACE VIEW marts.pipeline_health AS
+SELECT DISTINCT ON (run_date, stage, check_name)
+       run_date, stage, check_name, status, observed, details, checked_at
+FROM dw.quality_results
+ORDER BY run_date, stage, check_name, checked_at DESC;

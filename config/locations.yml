@@ -1,19 +1,81 @@
 # alias (lowercase) -> canonical city
 city_aliases:
   bombay: Mumbai
-  mumbai: Mumbai
-  navi mumbai: Navi Mumbai
   bengaluru: Bengaluru
   bangalore: Bengaluru
   gurgaon: Gurugram
-  gurugram: Gurugram
   new delhi: Delhi
   delhi ncr: Delhi
   madras: Chennai
   poona: Pune
   nyc: New York
   sf: San Francisco
-remote_keywords: ["remote", "work from home", "wfh", "anywhere", "distributed"]
+  bay area: San Francisco
+
+cities_by_country:
+  India: [Mumbai, Navi Mumbai, Thane, Pune, Bengaluru, Hyderabad, Chennai, Delhi, Gurugram, Noida,
+    Ghaziabad, Faridabad, Kolkata, Ahmedabad, Jaipur, Lucknow, Chandigarh, Indore, Kochi,
+    Coimbatore, Nagpur, Surat, Bhubaneswar, Thiruvananthapuram, Mysuru, Vadodara]
+  United Kingdom: [London, Manchester, Edinburgh]
+  Ireland: [Dublin]
+  Germany: [Berlin, Munich]
+  Netherlands: [Amsterdam]
+  France: [Paris]
+  Singapore: [Singapore]
+  United Arab Emirates: [Dubai]
+  Canada: [Toronto, Vancouver]
+  United States: [New York, San Francisco, Seattle, Austin, Boston, Chicago, Los Angeles]
+  Australia: [Sydney, Melbourne]
+  Japan: [Tokyo]
+  Switzerland: [Zurich]
+  Sweden: [Stockholm]
+  Spain: [Madrid, Barcelona]
+  Portugal: [Lisbon]
+  Poland: [Warsaw]
+
+states: [Maharashtra, Karnataka, Telangana, Tamil Nadu, Haryana, Uttar Pradesh, West Bengal,
+  Gujarat, Rajasthan, Kerala, Punjab, Madhya Pradesh, Odisha, California, Texas, Washington,
+  Massachusetts, Illinois, England, Ontario, British Columbia]
+
+# lowercase alias -> canonical country
+countries:
+  india: India
+  usa: United States
+  us: United States
+  united states: United States
+  united states of america: United States
+  uk: United Kingdom
+  united kingdom: United Kingdom
+  great britain: United Kingdom
+  canada: Canada
+  germany: Germany
+  france: France
+  australia: Australia
+  singapore: Singapore
+  uae: United Arab Emirates
+  united arab emirates: United Arab Emirates
+  netherlands: Netherlands
+  ireland: Ireland
+  spain: Spain
+  portugal: Portugal
+  poland: Poland
+  sweden: Sweden
+  switzerland: Switzerland
+  japan: Japan
+
+# Adzuna country code -> default country name and currency of its salary figures
+adzuna_countries:
+  in: {country: India, currency: INR}
+  gb: {country: United Kingdom, currency: GBP}
+  us: {country: United States, currency: USD}
+  ca: {country: Canada, currency: CAD}
+  au: {country: Australia, currency: AUD}
+  de: {country: Germany, currency: EUR}
+  fr: {country: France, currency: EUR}
+  nl: {country: Netherlands, currency: EUR}
+  sg: {country: Singapore, currency: USD}
+
+remote_keywords: ["remote", "work from home", "wfh", "anywhere", "distributed", "work-from-home"]
 
 # Static monthly FX table: 1 unit of currency -> USD. Versioned for reproducibility.
 fx_rates_to_usd:
