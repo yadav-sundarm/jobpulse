@@ -41,6 +41,7 @@ class SkillExtractor:
         self._normal: list[tuple[str, re.Pattern]] = []
         self._ambiguous: list[tuple[str, re.Pattern]] = []
         self.surface_to_skill: dict[str, str] = {}
+        self.known_lower: set[str] = set()  # every spelling we know, incl. case/context-restricted ones
         for sk in self.skills:
             names = ([sk["name"]] if sk.get("match_name", True) else []) + list(sk.get("aliases", []))
             for n in names:
@@ -49,6 +50,7 @@ class SkillExtractor:
                 alt = "|".join(_phrase(n) for n in sorted(names, key=len, reverse=True))
                 self._normal.append((sk["name"], re.compile(_L + "(?:" + alt + ")" + _R, re.I)))
             amb = sk.get("ambiguous_aliases", [])
+            self.known_lower.update(a.lower() for a in amb)
             if amb:
                 alt = "|".join(_phrase(n) for n in sorted(amb, key=len, reverse=True))
                 self._ambiguous.append((sk["name"], re.compile(_L + "(?:" + alt + ")" + _AMBIGUOUS_R)))
@@ -102,6 +104,7 @@ class SkillDiscovery:
         self.ex = extractor
         self.threshold = threshold
         self._surfaces = list(extractor.surface_to_skill)
+        self._known = extractor.known_lower | set(extractor.surface_to_skill)
 
     def discover(self, text: str, already: set[str], exclude: frozenset[str] | set[str] = frozenset()
                  ) -> tuple[list[SkillHit], list[tuple[str, str | None, float]]]:
@@ -118,8 +121,8 @@ class SkillDiscovery:
                     continue
                 if not re.fullmatch(r"[A-Za-z0-9.+#/\- ]+", item):
                     continue
-                if low in self.ex.surface_to_skill:
-                    continue  # tier 1 already handles exact matches
+                if low in self._known:
+                    continue  # known spelling (even a case/context-restricted one): not a new skill
                 close = difflib.get_close_matches(low, self._surfaces, n=1, cutoff=self.threshold)
                 if close:
                     skill = self.ex.surface_to_skill[close[0]]

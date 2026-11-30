@@ -27,7 +27,7 @@ skills:
   # --- frameworks ---
   - {name: react, category: framework, aliases: [react.js, reactjs]}
   - {name: next.js, category: framework, aliases: [nextjs]}
-  - {name: node.js, category: framework, aliases: [nodejs]}
+  - {name: node.js, category: framework, aliases: [nodejs], ambiguous_aliases: ["Node"]}
   - {name: express.js, category: framework, aliases: [expressjs, express js]}
   - {name: nestjs, category: framework, aliases: [nest.js]}
   - {name: django, category: framework, aliases: []}
@@ -172,3 +172,20 @@ skills:
   - {name: gdpr, category: compliance, aliases: []}
   - {name: soc 2, category: compliance, aliases: [soc2]}
   - {name: iso 27001, category: compliance, aliases: []}
+  # --- promoted from the skill review queue after the second real run ---
+  - {name: clickhouse, category: database, aliases: []}
+  - {name: parquet, category: tool, aliases: [apache parquet]}
+  - {name: iceberg, category: tool, aliases: [apache iceberg]}
+  - {name: delta lake, category: tool, aliases: [], ambiguous_aliases: ["Delta"]}
+  - {name: confluence, category: tool, aliases: []}
+  - {name: fhir, category: concept, aliases: [hl7 fhir]}
+  - {name: hl7, category: concept, aliases: []}
+  # Category "business": real skills in analyst/sales roles, but NOT a tech signal on their own
+  - {name: salesforce, category: business, aliases: []}
+  - {name: sap, category: business, match_name: false, aliases: [sap erp, s/4hana], ambiguous_aliases: ["SAP"]}
+  - {name: netsuite, category: business, aliases: [oracle netsuite]}
+  - {name: crm, category: business, aliases: []}
+  - {name: erp, category: business, aliases: []}
+  - {name: saas, category: business, aliases: [software as a service]}
+  - {name: seo, category: business, aliases: [search engine optimization, search engine optimisation]}
+  - {name: hipaa, category: compliance, aliases: []}

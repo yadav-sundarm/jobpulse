@@ -10,8 +10,8 @@ from jobpulse.transform.skills import SkillDiscovery, SkillExtractor
 from jobpulse.utils.config import load_yaml
 
 MAX_DESCRIPTION_CHARS = 20_000
-# Skill categories that do not, on their own, make a posting "tech" (e.g. a sales ad that mentions Excel or GDPR)
-NON_TECH_SIGNAL_CATEGORIES = {"analytics", "compliance"}
+# Skill categories that do not, on their own, make a posting "tech" (e.g. a sales ad that mentions Excel, GDPR or Salesforce)
+NON_TECH_SIGNAL_CATEGORIES = {"analytics", "compliance", "business"}
 
 
 def _posted_date(value) -> date | None:

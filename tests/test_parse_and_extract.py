@@ -134,3 +134,11 @@ def test_non_tech_signal_categories_do_not_make_a_sales_ad_tech():
     rows, _ = parse_adzuna([adzuna_page(sales)], RUN)
     recs, _ = Builder().build(rows)
     assert {s for s, *_ in recs[0]["skills"]} >= {"gdpr", "excel", "statistics"} and recs[0]["is_tech"] is False
+
+
+def test_business_tools_are_skills_but_not_a_tech_signal():
+    ad = {**ADZUNA_PYTHON_DUP, "id": "9", "title": "Sales Operations Specialist",
+          "description": "Own Salesforce, CRM and ERP reporting for the sales team."}
+    rows, _ = parse_adzuna([adzuna_page(ad)], RUN)
+    recs, _ = Builder().build(rows)
+    assert {s for s, *_ in recs[0]["skills"]} >= {"salesforce", "crm", "erp"} and recs[0]["is_tech"] is False

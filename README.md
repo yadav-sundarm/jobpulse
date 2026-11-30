@@ -117,7 +117,7 @@ jobpulse/
 ├── docs/LEARNING_GUIDE.md      # plain-language tour: read this first if the code feels like a lot
 ├── config/
 │   ├── sources.yml             # endpoints, page limits, rate limits per source
-│   ├── skills.yml              # ~158 skills with aliases and ambiguity rules
+│   ├── skills.yml              # ~173 skills with aliases and ambiguity rules
 │   └── locations.yml           # cities/states/countries, aliases, FX table, Adzuna country codes
 ├── dags/jobpulse_daily.py      # the Airflow DAG (thin wrapper over jobpulse.pipeline)
 ├── src/jobpulse/
@@ -315,7 +315,7 @@ Two tiers, both implemented in `transform/skills.py`.
 - Items that are near-misses of a known skill (`Postgre SQL` vs `postgresql`, similarity >= 0.86) are added with method `fuzzy` and the similarity as confidence.
 - Unknown items become **review candidates**, with precision-first rules learned from the first real run: single-token names only (phrases such as "forward deployed engineering" are not skills), capitalised or symbol-bearing, never the employer's own name, and a nearest-skill hint only when it is a genuine near-match (otherwise NULL, so you are not misled by hints like `hibernate ~ kubernetes`).
 - Occurrence counts are derived from posting links (`dw.skill_candidate_postings`), so re-running a day cannot inflate them. **Review queue:** `SELECT * FROM marts.skill_candidates_review;` lists candidates seen in 2+ postings; promote good ones into `skills.yml`.
-- `is_tech` counts skills from every category except `analytics` and `compliance` (Excel, statistics, GDPR...), so a sales ad that mentions Excel stays non-tech.
+- `is_tech` counts skills from every category except `analytics`, `compliance` and `business` (Excel, statistics, GDPR, Salesforce...), so a sales ad that mentions Excel stays non-tech.
 
 **Not implemented (and why):** embedding similarity / a trained NER model. They add a heavy dependency (hundreds of MB, slow on an 8 GB machine) for a modest recall gain over fuzzy matching plus a human-reviewed queue. Listed in the roadmap.
 
@@ -560,7 +560,7 @@ SELECT source_key, source_posting_id, COUNT(*) FROM dw.fact_postings GROUP BY 1,
 
 ## 14. Testing
 
-`make test` runs everything inside the Airflow container (63 tests):
+`make test` runs everything inside the Airflow container (66 tests):
 - **Transform unit tests:** HTML stripping, company/title normalization, seniority, salary (currency, period, swapped and absurd values), location (aliases, remote, short-alias rules), skills (`C++`, `ASP.NET` vs `.NET`, `nosql` vs `sql`, ambiguous `Go`/`R`/`Excel`), skill discovery.
 - **Contract tests:** parsers and extractors against fixtures, including two **real** postings captured from the live APIs (no network needed).
 - **HTTP tests:** retry on 5xx/connection errors, no retry on 4xx, `Retry-After`, rate limiting.
@@ -602,7 +602,7 @@ The end-to-end test creates and drops a database named `jobpulse_test`; it never
 | Docker stack, schema, marts views | done, tested against Postgres 16 |
 | Extractors: RemoteOK, Adzuna | done, verified live (100 and 200 records) |
 | Extractor: HN "Who is hiring" | done, verified live (236 comments) |
-| Staging, transforms, skills (2 tiers), warehouse upserts, duplicate marking | done, 63 tests |
+| Staging, transforms, skills (2 tiers), warehouse upserts, duplicate marking | done, 66 tests |
 | Quality gates (extract / staging / load) + persisted results | done |
 | Airflow DAG with parallel extracts, gates, alerts | done; parse-checked, **first scheduled run is yours to watch** |
 | Great Expectations suite | optional module, off by default |

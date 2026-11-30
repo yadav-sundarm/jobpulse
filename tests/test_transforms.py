@@ -160,3 +160,15 @@ def test_new_dictionary_entries_from_real_data():
     assert names("Java, Hibernate, LightGBM") == {"java", "hibernate", "lightgbm"}
     assert "rag" not in names("Rag and cloth recycling, software company")
     assert "rag" in names("Backend engineers building RAG pipelines")
+
+
+def test_known_but_restricted_spellings_are_not_new_candidates():
+    _, cands = SkillDiscovery(EX).discover("Experience with Excel, Swift and Zipkin.", set())
+    assert [c[0] for c in cands] == ["zipkin"]      # 'Excel'/'Swift' are known skills, just context-restricted
+
+
+def test_promoted_skills_from_the_review_queue():
+    assert names("Data engineer: ClickHouse, Parquet, Iceberg and Delta") == {"clickhouse", "parquet", "iceberg", "delta lake"}
+    assert names("Healthcare engineer: HL7 and FHIR") == {"hl7", "fhir"}
+    assert "node.js" in names("Backend developer: Node and React")
+    assert "node.js" not in names("Kubernetes node pools, software team")   # lowercase 'node' stays out
