@@ -98,7 +98,7 @@ services:
 
   metabase:
     profiles: ["bi"]          # opt-in: `make up-bi` (saves ~1 GB RAM when not needed)
-    image: metabase/metabase:v0.50.0
+    image: metabase/metabase:latest
     ports:
       - "3000:3000"
     environment:
