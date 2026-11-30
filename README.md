@@ -247,7 +247,8 @@ A posting seen on 5 consecutive days stays as **one row**; only `last_seen_date_
 
 ### 6.4 Marts (views for the dashboard)
 
-- `marts.skill_demand_daily`: skill, date, posting count, share of postings
+- `marts.skill_demand_daily`: skill, date, posting count, share of postings (for trends; counts a posting once per active day)
+- `marts.skill_demand_by_source`: distinct postings per skill and source (for top-skills charts; safe to sum)
 - `marts.salary_by_city_role`: median/p25/p75 salary by city and seniority (groups under 3 postings hidden)
 - `marts.salary_by_market_seniority`: the same by market (Remote / country) and seniority; coarser, so it has enough postings
 - `marts.salary_coverage`: postings vs postings with a salary, per source; show it beside every salary chart

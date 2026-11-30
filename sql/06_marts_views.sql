@@ -101,3 +101,14 @@ FROM dw.fact_postings f
 JOIN dw.dim_source s ON s.source_key = f.source_key
 WHERE f.is_tech AND NOT f.is_duplicate
 GROUP BY s.source_name;
+
+-- Skill demand by source for "top skills" charts. Each posting is counted ONCE (COUNT DISTINCT), so unlike
+-- skill_demand_daily it can be summed safely across sources; use skill_demand_daily only for trends over time.
+CREATE OR REPLACE VIEW marts.skill_demand_by_source AS
+SELECT s.skill_name, s.category, src.source_name, COUNT(DISTINCT f.posting_key) AS postings
+FROM dw.fact_postings f
+JOIN dw.bridge_posting_skill b ON b.posting_key = f.posting_key
+JOIN dw.dim_skill s            ON s.skill_key   = b.skill_key
+JOIN dw.dim_source src         ON src.source_key = f.source_key
+WHERE f.is_tech AND NOT f.is_duplicate
+GROUP BY s.skill_name, s.category, src.source_name;

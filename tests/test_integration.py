@@ -136,6 +136,8 @@ def test_marts_views_exclude_non_tech_and_duplicates(db):
     top = dict(q(db, "SELECT skill_name, max(postings) FROM marts.skill_demand_daily GROUP BY skill_name"))
     assert top["python"] == 1                                  # the duplicate Python ad is not double counted
     assert "laravel" in top
+    by_source = {r[0]: r[1] for r in q(db, "SELECT skill_name, sum(postings) FROM marts.skill_demand_by_source GROUP BY 1")}
+    assert by_source["python"] == 1 and by_source["laravel"] == 1      # distinct postings, duplicates excluded
     assert ("Convertros",) not in q(db, "SELECT company_display FROM marts.top_companies")
     # small groups (< 3 postings) are hidden from the salary views, but they must still answer
     assert q(db, "SELECT count(*) FROM marts.salary_by_city_role") == [(0,)]

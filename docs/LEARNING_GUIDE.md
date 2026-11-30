@@ -134,15 +134,20 @@ Tier 2: fuzzy matching and a review queue for skills the dictionary does not kno
 1. `make up-bi` (adds Metabase; needs about 1 GB more RAM). Open http://localhost:3000 and create the admin account.
 2. Add a database: **PostgreSQL**, host `postgres`, port `5432`, database `jobpulse`, your Postgres user and
    password. (Inside Docker the host is `postgres`, not `localhost`.)
-3. Build 4 questions from the `marts` views:
-   - **Top skills**: `marts.skill_demand_daily`, sum of `postings` by `skill_name`, bar chart, top 20.
-   - **Skill trend**: same view, `postings` by `full_date` for a few chosen skills, line chart.
-   - **Salary by market**: `marts.salary_by_market_seniority`, `median_usd` by `market` (colour by `seniority`), bar
-     chart. Prefer this to the by-city view: only about 12% of postings have a salary, so cities rarely reach the
-     3-posting minimum. Add a table of `marts.salary_coverage` next to it so viewers see how small the sample is.
-   - **Postings per day by source**: `marts.postings_per_day_by_source`, line chart.
-4. Pipeline health: `marts.pipeline_health`, table filtered to `status != 'pass'`.
-5. Put them on one dashboard and screenshot it for the README.
+3. In Admin settings, Databases, JobPulse, set "Schemas" to **Only these: marts** so you only see the chart-ready views.
+4. Build these questions (New, Question, Raw data, JobPulse, marts):
+   - **Top skills**: `Skill Demand By Source`. Summarize **Sum of Postings** by **Skill Name**, sort descending,
+     limit 20, bar chart. Add filters **Category is not business / analytics / compliance** to keep to technical
+     skills. Do NOT use `Skill Demand Daily` for this: it counts a posting once per active day, so summing it
+     double-counts. Use that view only for trends.
+   - **Skill trend**: `Skill Demand Daily`, **Postings** by **Full Date**, grouped by **Skill Name** (filter to 4-5
+     skills), line chart. It needs several days of data before it shows a real trend.
+   - **Salary by market**: `Salary By Market Seniority`, **Median Usd** by **Market**, colour by **Seniority**,
+     bar chart. Add a table of `Salary Coverage` next to it so viewers see how small the sample is.
+   - **Postings per day by source**: `Postings Per Day By Source`, **New Postings** by **Full Date**, grouped by
+     **Source Name**, line chart.
+5. Pipeline health: `marts.pipeline_health`, table filtered to `status != 'pass'`.
+6. Put them on one dashboard and screenshot it for the README.
 
 ---
 
