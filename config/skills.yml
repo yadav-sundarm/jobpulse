@@ -80,7 +80,7 @@ skills:
   - {name: tableau, category: tool, aliases: []}
   - {name: power bi, category: tool, aliases: [powerbi]}
   - {name: looker, category: tool, aliases: []}
-  - {name: excel, category: tool, match_name: false, aliases: [microsoft excel, ms excel, advanced excel], ambiguous_aliases: ["Excel"]}
+  - {name: excel, category: analytics, match_name: false, aliases: [microsoft excel, ms excel, advanced excel], ambiguous_aliases: ["Excel"]}
   # --- libraries ---
   - {name: pandas, category: library, aliases: []}
   - {name: numpy, category: library, aliases: []}
@@ -92,10 +92,83 @@ skills:
   - {name: azure, category: cloud, aliases: [microsoft azure]}
   - {name: gcp, category: cloud, aliases: [google cloud, google cloud platform]}
   # --- concepts ---
-  - {name: rest api, category: concept, aliases: [restful, rest apis, restful api]}
+  - {name: rest api, category: concept, aliases: [restful, rest apis, restful api, apis]}
   - {name: graphql, category: concept, aliases: []}
   - {name: microservices, category: concept, aliases: [microservice]}
   - {name: ci/cd, category: concept, aliases: [cicd, continuous integration]}
   - {name: machine learning, category: concept, aliases: [ml]}
   - {name: etl, category: concept, aliases: [data pipelines, data pipeline]}
   - {name: data modeling, category: concept, aliases: [data modelling]}
+  # --- added after the first real run (gaps seen in real postings) ---
+  - {name: elixir, category: language, aliases: []}
+  - {name: haskell, category: language, aliases: []}
+  - {name: clojure, category: language, aliases: []}
+  - {name: perl, category: language, aliases: []}
+  - {name: matlab, category: language, aliases: []}
+  - {name: sas, category: language, match_name: false, aliases: [], ambiguous_aliases: ["SAS"]}
+  - {name: dart, category: language, match_name: false, aliases: [], ambiguous_aliases: ["Dart"]}
+  - {name: julia, category: language, match_name: false, aliases: [], ambiguous_aliases: ["Julia"]}
+  - {name: lua, category: language, aliases: []}
+  - {name: groovy, category: language, aliases: []}
+  - {name: powershell, category: language, aliases: []}
+  - {name: solidity, category: language, aliases: []}
+  - {name: hibernate, category: framework, aliases: []}
+  - {name: junit, category: framework, aliases: []}
+  - {name: pytest, category: framework, aliases: []}
+  - {name: cypress, category: framework, aliases: []}
+  - {name: playwright, category: framework, aliases: []}
+  - {name: svelte, category: framework, aliases: [sveltekit]}
+  - {name: react native, category: framework, aliases: []}
+  - {name: grpc, category: framework, aliases: []}
+  - {name: websockets, category: framework, aliases: [websocket, socket.io]}
+  - {name: oauth, category: concept, aliases: [oauth2, oauth 2.0]}
+  - {name: jwt, category: concept, aliases: []}
+  - {name: llm, category: ai, aliases: [llms, large language model, large language models]}
+  - {name: generative ai, category: ai, aliases: [genai, gen ai, gen-ai]}
+  - {name: langchain, category: ai, aliases: []}
+  - {name: llamaindex, category: ai, aliases: [llama index, llama-index]}
+  - {name: litellm, category: ai, aliases: []}
+  - {name: openai, category: ai, aliases: [openai api]}
+  - {name: hugging face, category: ai, aliases: [huggingface]}
+  - {name: rag, category: ai, match_name: false, aliases: [retrieval augmented generation, retrieval-augmented generation], ambiguous_aliases: ["RAG"]}
+  - {name: xgboost, category: library, aliases: []}
+  - {name: lightgbm, category: library, aliases: []}
+  - {name: spacy, category: library, aliases: []}
+  - {name: nltk, category: library, aliases: []}
+  - {name: opencv, category: library, aliases: []}
+  - {name: nlp, category: ai, aliases: [natural language processing]}
+  - {name: computer vision, category: ai, aliases: []}
+  - {name: deep learning, category: ai, aliases: []}
+  - {name: mlops, category: ai, aliases: []}
+  - {name: databricks, category: tool, aliases: []}
+  - {name: redshift, category: database, aliases: [amazon redshift]}
+  - {name: flink, category: tool, aliases: [apache flink]}
+  - {name: datadog, category: tool, aliases: []}
+  - {name: grafana, category: tool, aliases: []}
+  - {name: prometheus, category: tool, aliases: []}
+  - {name: splunk, category: tool, aliases: []}
+  - {name: kibana, category: tool, aliases: []}
+  - {name: nginx, category: tool, aliases: []}
+  - {name: helm, category: tool, match_name: false, aliases: [], ambiguous_aliases: ["Helm"]}
+  - {name: github actions, category: tool, aliases: []}
+  - {name: gitlab ci, category: tool, aliases: [gitlab-ci]}
+  - {name: circleci, category: tool, aliases: []}
+  - {name: devops, category: concept, aliases: []}
+  - {name: sre, category: concept, aliases: [site reliability engineering]}
+  - {name: data warehouse, category: concept, aliases: [data warehousing]}
+  - {name: data lake, category: concept, aliases: [data lakes, lakehouse]}
+  - {name: owasp, category: security, aliases: []}
+  - {name: penetration testing, category: security, aliases: [pentesting, pen testing]}
+  - {name: threat intelligence, category: security, aliases: []}
+  - {name: incident response, category: security, aliases: []}
+  - {name: siem, category: security, aliases: []}
+  # Categories "analytics" and "compliance" are NOT counted as a tech signal when deciding is_tech
+  - {name: statistics, category: analytics, aliases: [statistical analysis]}
+  - {name: data analysis, category: analytics, aliases: [data analytics]}
+  - {name: data visualization, category: analytics, aliases: [data visualisation]}
+  - {name: a/b testing, category: analytics, aliases: [ab testing, split testing]}
+  - {name: google analytics, category: analytics, aliases: []}
+  - {name: business intelligence, category: analytics, aliases: []}
+  - {name: gdpr, category: compliance, aliases: []}
+  - {name: soc 2, category: compliance, aliases: [soc2]}
+  - {name: iso 27001, category: compliance, aliases: []}

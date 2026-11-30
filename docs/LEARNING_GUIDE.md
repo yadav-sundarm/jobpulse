@@ -113,7 +113,7 @@ date (that would lie about when a job first appeared). HN threads are historical
 ### Skill extraction
 Tier 1: a dictionary matched with careful regexes (so `C++` works and `sql` does not match inside `mysql`).
 Tier 2: fuzzy matching and a review queue for skills the dictionary does not know.
-**Try it:** `SELECT * FROM dw.skill_candidates ORDER BY occurrences DESC;` Promote good ones into `skills.yml`.
+**Try it:** `SELECT * FROM marts.skill_candidates_review;` shows candidates seen in 2+ postings. Promote good ones into `skills.yml`, then re-run a day.
 
 ---
 

@@ -2,7 +2,7 @@ import pytest
 
 from jobpulse.extract.hn_hiring import HNHiringExtractor
 from jobpulse.transform.build import Builder
-from jobpulse.transform.parse import parse_adzuna, parse_hn, parse_remoteok
+from jobpulse.transform.parse import parse_adzuna, parse_hn, parse_hn_header, parse_remoteok
 from tests.fakes import FakeResponse, FakeSession
 from tests.samples import *  # noqa: F401,F403
 
@@ -35,7 +35,7 @@ def test_parse_hn_header_convention_and_rejects():
     r = rows[0]
     assert (r["company"], r["title"]) == ("Globex", "Backend Engineer")
     assert "Berlin" in r["location_raw"] and "Kafka" in r["description"]
-    assert sorted(x["reason"] for x in rejects) == ["empty comment", "no 'Company | Role' header"]
+    assert sorted(x["reason"] for x in rejects) == ["empty comment", "no recognisable header"]
 
 
 def test_builder_on_the_two_real_postings(monkeypatch):
@@ -86,3 +86,51 @@ def test_hn_extractor_errors_when_no_thread_exists():
     s = FakeSession([FakeResponse({"hits": [HN_THREAD_NEW]})])
     with pytest.raises(ValueError):
         HNHiringExtractor(session=s, sleep=lambda _: None).fetch("2026-01-01")
+
+
+# ---------- HN header parsing: real headers from the first live run ----------
+def test_hn_header_standard_order_drops_urls_from_location():
+    c, t, loc, why = parse_hn_header(
+        "myDataValue | Founding Product Engineer | London (Canary Wharf) | HYBRID, 2 days/week in office | "
+        "up to \u00a390k + up to 1% equity | https://www.mydatavalue.com/founding-product-engineer/")
+    assert (c, t, why) == ("myDataValue", "Founding Product Engineer", None)
+    assert "London" in loc and "http" not in loc
+
+
+def test_hn_header_role_not_in_second_field():
+    c, t, loc, _ = parse_hn_header("Better Stack | https://betterstack.com/ | /^Full-?stack Engineer$/i | Remote (North America & Europe)")
+    assert c == "Better Stack" and "Engineer" in t and "http" not in t
+    c, t, loc, _ = parse_hn_header(
+        "ALBERT | REMOTE, ALMOST ANYWHERE | New grads who've shipped AI features + Principal/Distinguished engineers "
+        "for net-new consumer products | senior track up to ~$750k")
+    assert c == "ALBERT" and t.startswith("New grads") and "REMOTE" in loc
+
+
+def test_hn_header_without_any_role_is_unspecified_not_wrong():
+    c, t, loc, why = parse_hn_header("VictoriaMetrics | Remote | EMEA, North America | Hiring")
+    assert (c, t, why) == ("VictoriaMetrics", "Unspecified role", None) and "Remote" in loc
+
+
+def test_hn_header_rescues_free_form_hiring_posts():
+    assert parse_hn_header("Duranta (https://getduranta.com/) is hiring a computer vision engineer, enterprise account")[:2] \
+        == ("Duranta", "computer vision engineer")
+    assert parse_hn_header("DuckDuckGo - we are looking for candidates that are excited to join us")[:2] == ("DuckDuckGo", "Multiple roles")
+    c, t, *_ = parse_hn_header("We are hiring for several roles at StudyTurtle, an edutainment brand")
+    assert (c, t) == ("StudyTurtle", "several roles")   # not company "We"
+
+
+def test_hn_header_labels_non_postings_distinctly():
+    why = lambda h: parse_hn_header(h)[3]  # noqa: E731
+    assert why("UPDATE (Nov 13): We're no longer taking applications for these roles.") == "update or closed notice"
+    assert why("update (Nov 20, 2026) - this position has been filled.") == "update or closed notice"
+    assert why("Apply here: https://tally.so/r/BzrbN7?source=hn") == "fragment (not a posting)"
+    assert why("Location: Huntington Beach, CA, USA") == "fragment (not a posting)"
+    assert why("*Software Engineer \u2014 Remote \u2014 US Only* - US Work Authorization Required") == "no recognisable header"
+
+
+def test_non_tech_signal_categories_do_not_make_a_sales_ad_tech():
+    sales = {**ADZUNA_PYTHON_DUP, "id": "8", "title": "Account Executive",
+             "description": "Advanced Excel and GDPR knowledge required. Statistics a plus."}
+    rows, _ = parse_adzuna([adzuna_page(sales)], RUN)
+    recs, _ = Builder().build(rows)
+    assert {s for s, *_ in recs[0]["skills"]} >= {"gdpr", "excel", "statistics"} and recs[0]["is_tech"] is False

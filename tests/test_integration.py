@@ -97,7 +97,7 @@ def test_first_run_loads_everything_correctly(db):
         JOIN dw.dim_skill s USING (skill_key) JOIN dw.fact_postings f USING (posting_key)
         WHERE f.source_posting_id = '7000002' AND b.extraction_method = 'fuzzy'""")
     assert fuzzy == [("postgresql", "fuzzy")]
-    assert ("snowplow analytics",) in q(db, "SELECT candidate_text FROM dw.skill_candidates")
+    assert q(db, "SELECT candidate_text, occurrences FROM dw.skill_candidates") == [("snowplow", 2)]  # 2 postings
 
     mumbai = q(db, """SELECT l.city, l.state, l.country FROM dw.fact_postings f
                       JOIN dw.dim_location l USING (location_key) WHERE f.source_posting_id = '7000002'""")
@@ -115,6 +115,8 @@ def test_rerunning_the_same_day_creates_no_duplicates(db):
     assert q(db, "SELECT count(*) FROM dw.bridge_posting_skill") == [(bridge_before,)]
     assert q(db, "SELECT count(*) FROM (SELECT 1 FROM dw.fact_postings GROUP BY source_key, source_posting_id "
                  "HAVING count(*) > 1) t") == [(0,)]
+    # review-queue counts are derived from links, so re-runs must not inflate them
+    assert q(db, "SELECT candidate_text, occurrences FROM marts.skill_candidates_review") == [("snowplow", 2)]
 
 
 def test_next_day_extends_last_seen_and_keeps_first_seen(db):

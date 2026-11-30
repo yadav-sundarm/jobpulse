@@ -41,6 +41,13 @@ CREATE TABLE IF NOT EXISTS dw.skill_candidates (
   first_seen     DATE NOT NULL DEFAULT CURRENT_DATE
 );
 
+-- Which postings mention each candidate (occurrences are COUNTed from here, so re-runs are idempotent)
+CREATE TABLE IF NOT EXISTS dw.skill_candidate_postings (
+  candidate_text TEXT   NOT NULL REFERENCES dw.skill_candidates ON DELETE CASCADE,
+  posting_key    BIGINT NOT NULL REFERENCES dw.fact_postings ON DELETE CASCADE,
+  PRIMARY KEY (candidate_text, posting_key)
+);
+
 -- Output of every data-quality check
 CREATE TABLE IF NOT EXISTS dw.quality_results (
   id          BIGSERIAL PRIMARY KEY,

@@ -1,6 +1,7 @@
 """Raw source payloads -> typed staging rows. Rows that cannot be parsed become rejects (never dropped silently)."""
 from __future__ import annotations
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -80,8 +81,46 @@ def parse_adzuna(pages: list[dict], run_date) -> tuple[list[dict], list[dict]]:
     return list(rows.values()), rejects
 
 
+_URL = re.compile(r"https?://|www\.", re.I)
+_ROLE_WORDS = re.compile(
+    r"\b(?:engineer|developer|scientist|analyst|architect|designer|manager|lead|sre|devops|researcher|programmer|"
+    r"specialist|consultant|administrator|director|founder|cto|qa|tester|sdet|technician|writer)s?\b", re.I)
+_CLOSED = re.compile(r"^\W*(?:update|edit|closed)\b|no longer (?:taking|accepting)|has been filled|have been filled", re.I)
+_FRAGMENT = re.compile(r"^\W*(?:apply(?: here)?|location|how to apply|email|contact|website|salary|remote)\s*:", re.I)
+_HIRING_A = re.compile(r"^(?P<company>[A-Z][^|:()\n]{1,60}?)\s*(?:\([^)]*\))?\s*(?:is|are)\s+hiring\b\s*(?:an?\s+|for\s+)?(?P<role>[^.,\n]{3,150})")
+_HIRING_B = re.compile(r"^(?P<company>[A-Z][\w .&']{1,40}?)\s+[-\u2013\u2014]\s+we\s+(?:are|'re|\u2019re)\s+(?:looking|hiring)", re.I)
+_HIRING_C = re.compile(r"hiring\s+(?:for\s+)?(?P<role>[^,.\n]{3,80}?)\s+at\s+(?P<company>[A-Z][\w&.'-]+)")
+
+
+def parse_hn_header(text: str) -> tuple[str | None, str | None, str | None, str | None]:
+    """First line of a HN job comment -> (company, title, location_raw, reject_reason).
+
+    Convention: 'Company | Role | Location | ...', but posters reorder fields (a URL or a location in the
+    role slot). So the role is the first field that contains a role word and is not a URL; if none does, the
+    title is 'Unspecified role' (skills are still found from the description). Posts without pipes are rescued
+    when they read 'X is hiring ...'; updates, fragments and replies are rejected with distinct reasons."""
+    header = text.split("\n", 1)[0]
+    parts = [p.strip() for p in header.split("|") if p.strip()]
+    if len(parts) >= 2:
+        company, rest = parts[0], parts[1:]
+        role_i = next((i for i, p in enumerate(rest) if not _URL.search(p) and _ROLE_WORDS.search(p)), None)
+        title = rest[role_i] if role_i is not None else "Unspecified role"
+        loc = [p for i, p in enumerate(rest) if i != role_i and not _URL.search(p)]
+        return company[:200], title[:200], (" | ".join(loc)[:300] or None), None
+    if _CLOSED.search(header):
+        return None, None, None, "update or closed notice"
+    if _FRAGMENT.search(header):
+        return None, None, None, "fragment (not a posting)"
+    for pattern, role_default in ((_HIRING_A, None), (_HIRING_B, "Multiple roles"), (_HIRING_C, None)):
+        m = pattern.search(header)
+        if m and m.group("company").strip().lower() not in {"we", "i", "they", "it", "our"}:
+            role = (m.groupdict().get("role") or role_default or "Unspecified role").strip()
+            return m.group("company").strip()[:200], role[:200], header[:300], None
+    return None, None, None, "no recognisable header"
+
+
 def parse_hn(pages: list[dict], run_date) -> tuple[list[dict], list[dict]]:
-    """HN comments are free text; convention is 'Company | Role | Location | ...' on the first line."""
+    """HN comments are free text; see parse_hn_header for the header conventions handled."""
     run_date = to_date(run_date)
     rows, rejects = {}, []
     for page in pages:
@@ -90,15 +129,14 @@ def parse_hn(pages: list[dict], run_date) -> tuple[list[dict], list[dict]]:
             if not c.get("id") or not text:
                 rejects.append(_reject(run_date, "hn_hiring", "empty comment", c))
                 continue
-            header = text.split("\n", 1)[0]
-            parts = [p.strip() for p in header.split("|") if p.strip()]
-            if len(parts) < 2:
-                rejects.append(_reject(run_date, "hn_hiring", "no 'Company | Role' header", {"id": c.get("id"), "head": header[:200]}))
+            company, title, location_raw, reason = parse_hn_header(text)
+            if reason:
+                rejects.append(_reject(run_date, "hn_hiring", reason, {"id": c.get("id"), "head": text.split("\n", 1)[0][:200]}))
                 continue
             rows[str(c["id"])] = _row(
-                run_date, "hn_hiring", source_posting_id=str(c["id"]), title=parts[1][:200], company=parts[0][:200],
-                location_raw=" | ".join(parts[2:])[:300] or None, description=text,
-                posted_at=c.get("created_at"), url=f"https://news.ycombinator.com/item?id={c['id']}", tags=[])
+                run_date, "hn_hiring", source_posting_id=str(c["id"]), title=title, company=company,
+                location_raw=location_raw, description=text, posted_at=c.get("created_at"),
+                url=f"https://news.ycombinator.com/item?id={c['id']}", tags=[])
     return list(rows.values()), rejects
 
 

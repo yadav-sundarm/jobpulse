@@ -74,23 +74,37 @@ _TRIGGER = re.compile(
     r"familiar(?:ity)?\s+with|skilled\s+in|expertise\s+in|hands[- ]on\s+(?:with|in|experience\s+with)|"
     r"working\s+knowledge\s+of|strong\s+(?:in|with))\s+([^.;:\n]{3,160})", re.I)
 _SPLIT = re.compile(r",|/|&|\band\b|\bor\b|\(|\)|\bincluding\b|\bsuch as\b|\be\.g\.", re.I)
-_TRAILING = re.compile(r"\s+(?:required|preferred|desired|needed|mandatory|essential|plus|skills?|experience|"
-                       r"knowledge|is|are|a|an|the|will|would|be|etc)$", re.I)
+_TRAILING = re.compile(
+    r"\s+(?:programming|language|languages|framework|frameworks|library|libraries|tools?|stack|development|"
+    r"platforms?|technologies|skills?|experience|knowledge|required|preferred|desired|needed|mandatory|"
+    r"essential|plus|is|are|a|an|the|will|would|be|etc)$", re.I)
 _STOP = {"experience", "knowledge", "skills", "team", "teams", "communication", "strong", "good", "ability",
          "working", "work", "years", "year", "plus", "etc", "other", "related", "similar", "tools", "technologies",
          "development", "software", "systems", "systems", "environment", "projects", "building", "using",
-         "the", "a", "an", "of", "in", "with", "problem solving", "teamwork", "english", "technical"}
+         "the", "a", "an", "of", "in", "with", "problem solving", "teamwork", "english", "technical",
+         "agile", "scrum", "kanban", "leadership", "collaboration", "mentoring", "architecture", "design",
+         "testing", "debugging", "documentation", "management", "planning", "analysis", "research"}
 
 
 class SkillDiscovery:
-    """Tier 2. Returns (fuzzy_hits, candidates) for text the dictionary did not fully explain."""
+    """Tier 2. Returns (fuzzy_hits, candidates) for text the dictionary did not fully explain.
+
+    Precision first, because candidates go to a human review queue:
+    - fuzzy hits: near-misses of a known skill ('Postgre SQL' -> postgresql);
+    - candidates: SINGLE-token names only (tools/libraries/frameworks are almost always one token;
+      phrases like 'forward deployed engineering' are not skills), capitalised or containing symbols,
+      and never the employer's own name. A nearest-skill hint is kept only when it is a real near-match.
+    """
+
+    HINT_MIN_SIMILARITY = 0.75
 
     def __init__(self, extractor: SkillExtractor, threshold: float = 0.86):
         self.ex = extractor
         self.threshold = threshold
         self._surfaces = list(extractor.surface_to_skill)
 
-    def discover(self, text: str, already: set[str]) -> tuple[list[SkillHit], list[tuple[str, str | None, float]]]:
+    def discover(self, text: str, already: set[str], exclude: frozenset[str] | set[str] = frozenset()
+                 ) -> tuple[list[SkillHit], list[tuple[str, str | None, float]]]:
         hits: dict[str, SkillHit] = {}
         candidates: dict[str, tuple[str, str | None, float]] = {}
         for m in _TRIGGER.finditer(text or ""):
@@ -112,8 +126,10 @@ class SkillDiscovery:
                     ratio = difflib.SequenceMatcher(None, low, close[0]).ratio()
                     if skill not in already and skill not in hits:
                         hits[skill] = SkillHit(skill, "fuzzy", round(ratio, 3))
-                elif re.search(r"[A-Z0-9.+#/\-]", item):  # tech names are usually capitalised or have symbols
+                elif (re.fullmatch(r"[A-Za-z][A-Za-z0-9.+#\-]{2,24}", item) and low not in exclude
+                      and re.search(r"[A-Z0-9.+#\-]", item)):
                     best = difflib.get_close_matches(low, self._surfaces, n=1, cutoff=0.5)
                     sim = difflib.SequenceMatcher(None, low, best[0]).ratio() if best else 0.0
-                    candidates[low] = (low, self.ex.surface_to_skill[best[0]] if best else None, round(sim, 3))
+                    nearest = self.ex.surface_to_skill[best[0]] if best and sim >= self.HINT_MIN_SIMILARITY else None
+                    candidates[low] = (low, nearest, round(sim, 3) if nearest else 0.0)
         return list(hits.values()), list(candidates.values())

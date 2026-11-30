@@ -16,7 +16,7 @@ REMOTEOK_SALES = {
 REMOTEOK_PYTHON = {
     "id": "2000001", "date": "2026-11-28T09:00:00+00:00", "company": "Acme Inc",
     "position": "Senior Python Developer", "tags": ["python", "django", "full time"],
-    "description": "<p>We use Python, Django and PostgreSQL on AWS.</p>", "location": "",
+    "description": "<p>We use Python, Django and PostgreSQL on AWS. Experience with Snowplow preferred.</p>", "location": "",
     "salary_min": 100000, "salary_max": 120000, "url": "https://remoteok.com/remote-jobs/2000001",
 }
 
@@ -43,7 +43,7 @@ ADZUNA_MUMBAI = {
     "location": {"area": ["India", "Maharashtra", "Mumbai"], "display_name": "Mumbai, Maharashtra"},
     "id": "7000002", "company": {"display_name": "Zeta Labs"}, "salary_is_predicted": "1",
     "salary_min": 1200000, "salary_max": 1800000,
-    "description": "Data analyst. Experience with SQL, Tableau, Postgre SQL and Snowplow Analytics required.",
+    "description": "Data analyst. Experience with SQL, Tableau, Postgre SQL and Snowplow required.",
     "created": "2026-11-29T11:00:00Z", "title": "Data Analyst", "redirect_url": "https://www.adzuna.in/details/7000002",
     "category": {"label": "IT Jobs"},
 }

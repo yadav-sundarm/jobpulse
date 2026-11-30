@@ -68,3 +68,10 @@ SELECT DISTINCT ON (run_date, stage, check_name)
        run_date, stage, check_name, status, observed, details, checked_at
 FROM dw.quality_results
 ORDER BY run_date, stage, check_name, checked_at DESC;
+
+-- Review queue: candidates seen in 2+ postings are the ones worth promoting into config/skills.yml
+CREATE OR REPLACE VIEW marts.skill_candidates_review AS
+SELECT candidate_text, occurrences, nearest_skill, similarity
+FROM dw.skill_candidates
+WHERE occurrences >= 2
+ORDER BY occurrences DESC, candidate_text;

@@ -117,7 +117,7 @@ jobpulse/
 ├── docs/LEARNING_GUIDE.md      # plain-language tour: read this first if the code feels like a lot
 ├── config/
 │   ├── sources.yml             # endpoints, page limits, rate limits per source
-│   ├── skills.yml              # ~87 skills with aliases and ambiguity rules
+│   ├── skills.yml              # ~158 skills with aliases and ambiguity rules
 │   └── locations.yml           # cities/states/countries, aliases, FX table, Adzuna country codes
 ├── dags/jobpulse_daily.py      # the Airflow DAG (thin wrapper over jobpulse.pipeline)
 ├── src/jobpulse/
@@ -274,6 +274,7 @@ A posting seen on 5 consecutive days stays as **one row**; only `last_seen_date_
 5. **Dedupe:**
    - Within a batch: on `(source, source_posting_id)`, keeping the richest copy.
    - Across sources and days: `content_hash = sha256(normalized_title + company_norm + city)`; the same job on two boards is counted once (see Duplicate marking below).
+   - **HN headers:** the `Company | Role | Location` convention is followed loosely, so the role is the first field containing a role word that is not a URL (else `Unspecified role`); "X is hiring ..." posts without pipes are rescued; updates, fragments and replies are rejected with distinct reasons (`update or closed notice`, `fragment (not a posting)`, `no recognisable header`).
    - **Tech filter:** `is_tech` is FALSE for ads tagged non-tech by the source or with no tech signal (no skill found and no tech word in the title). Real example from the data: RemoteOK's "Appointment Setter" is tagged `non tech`.
 6. **Skills:** see section 8.
 
@@ -312,7 +313,9 @@ Two tiers, both implemented in `transform/skills.py`.
 **Tier 2: discovery (on by default, `JOBPULSE_NLP_TIER=off` disables)**
 - Looks at requirement-style phrases ("experience with X, Y and Z", "proficient in...", "familiar with...").
 - Items that are near-misses of a known skill (`Postgre SQL` vs `postgresql`, similarity >= 0.86) are added with method `fuzzy` and the similarity as confidence.
-- Capitalised/symbol-bearing items the dictionary does not know go to `dw.skill_candidates` (a review queue with a nearest-skill hint) instead of polluting `dim_skill`. You review it and promote good ones into `skills.yml`.
+- Unknown items become **review candidates**, with precision-first rules learned from the first real run: single-token names only (phrases such as "forward deployed engineering" are not skills), capitalised or symbol-bearing, never the employer's own name, and a nearest-skill hint only when it is a genuine near-match (otherwise NULL, so you are not misled by hints like `hibernate ~ kubernetes`).
+- Occurrence counts are derived from posting links (`dw.skill_candidate_postings`), so re-running a day cannot inflate them. **Review queue:** `SELECT * FROM marts.skill_candidates_review;` lists candidates seen in 2+ postings; promote good ones into `skills.yml`.
+- `is_tech` counts skills from every category except `analytics` and `compliance` (Excel, statistics, GDPR...), so a sales ad that mentions Excel stays non-tech.
 
 **Not implemented (and why):** embedding similarity / a trained NER model. They add a heavy dependency (hundreds of MB, slow on an 8 GB machine) for a modest recall gain over fuzzy matching plus a human-reviewed queue. Listed in the roadmap.
 
@@ -557,7 +560,7 @@ SELECT source_key, source_posting_id, COUNT(*) FROM dw.fact_postings GROUP BY 1,
 
 ## 14. Testing
 
-`make test` runs everything inside the Airflow container (54 tests):
+`make test` runs everything inside the Airflow container (63 tests):
 - **Transform unit tests:** HTML stripping, company/title normalization, seniority, salary (currency, period, swapped and absurd values), location (aliases, remote, short-alias rules), skills (`C++`, `ASP.NET` vs `.NET`, `nosql` vs `sql`, ambiguous `Go`/`R`/`Excel`), skill discovery.
 - **Contract tests:** parsers and extractors against fixtures, including two **real** postings captured from the live APIs (no network needed).
 - **HTTP tests:** retry on 5xx/connection errors, no retry on 4xx, `Retry-After`, rate limiting.
@@ -574,8 +577,8 @@ The end-to-end test creates and drops a database named `jobpulse_test`; it never
 - Exact-hash dedupe misses reworded reposts.
 - Skill dictionary needs periodic updates; the discovery tier produces candidates that require review.
 - Location parsing only knows the cities, states and countries listed in `config/locations.yml`; others stay NULL (many postings give no city at all, so salary-by-city rests on fewer postings than the total).
-- HN postings are free text; the `Company | Role | Location` header convention is followed by most but not all comments (the rest are rejected and counted).
-- The HN extractor was verified against fixtures only; the live Algolia response shape is the first thing to check on your first real run.
+- HN postings are free text; headers are parsed heuristically (see 7.3). About 1 in 9 comments on the first real run was not a posting and was rejected and counted; a few free-form posts may still be missed.
+- Adzuna returns a ~500-character description snippet, so fewer skills are found for Adzuna than for RemoteOK or HN. On the first real run about 4 in 10 tech postings had no skill, mostly Adzuna. Skill-share charts are therefore most reliable on RemoteOK and HN; the Adzuna snippet cap is a source limit, not a bug.
 - A static FX table ignores currency movement within a month.
 - Free API tiers cap volume, so coverage is a sample of the market, not the market.
 
@@ -598,8 +601,8 @@ The end-to-end test creates and drops a database named `jobpulse_test`; it never
 |---|---|
 | Docker stack, schema, marts views | done, tested against Postgres 16 |
 | Extractors: RemoteOK, Adzuna | done, verified live (100 and 200 records) |
-| Extractor: HN "Who is hiring" | done, tested with fixtures; **not yet run live** |
-| Staging, transforms, skills (2 tiers), warehouse upserts, duplicate marking | done, 54 tests |
+| Extractor: HN "Who is hiring" | done, verified live (236 comments) |
+| Staging, transforms, skills (2 tiers), warehouse upserts, duplicate marking | done, 63 tests |
 | Quality gates (extract / staging / load) + persisted results | done |
 | Airflow DAG with parallel extracts, gates, alerts | done; parse-checked, **first scheduled run is yours to watch** |
 | Great Expectations suite | optional module, off by default |

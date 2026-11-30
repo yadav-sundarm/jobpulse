@@ -132,12 +132,31 @@ def test_skills_from_tags():
 
 def test_discovery_fuzzy_and_candidates():
     disc = SkillDiscovery(EX)
-    hits, cands = disc.discover("Experience with Python, Postgre SQL, and Snowplow Analytics.", already={"python"})
+    hits, cands = disc.discover("Experience with Python, Postgre SQL, and Snowplow.", already={"python"})
     assert [(h.skill, h.method) for h in hits] == [("postgresql", "fuzzy")]
-    assert any(c[0] == "snowplow analytics" for c in cands)
+    assert [c[0] for c in cands] == ["snowplow"]
     assert disc.discover("We value teamwork and communication.", set()) == ([], [])
 
 
 def test_discovery_strips_trailing_filler_words():
-    _, cands = SkillDiscovery(EX).discover("Experience with Snowplow Analytics required.", set())
-    assert [c[0] for c in cands] == ["snowplow analytics"]
+    _, cands = SkillDiscovery(EX).discover("Experience with Snowplow required.", set())
+    assert [c[0] for c in cands] == ["snowplow"]
+
+
+def test_discovery_ignores_phrases_employer_and_generic_suffix():
+    text = ("Experience with forward deployed engineering, EHR integrations and Capgemini. "
+            "Experience with Python programming.")
+    hits, cands = SkillDiscovery(EX).discover(text, set(), exclude={"capgemini"})
+    assert hits == [] and cands == []          # phrases are not skills; employer excluded; 'Python programming' = python
+
+
+def test_discovery_hint_only_when_a_real_near_match():
+    _, cands = SkillDiscovery(EX).discover("Experience with Zipkin.", set())
+    assert cands == [("zipkin", None, 0.0)]      # no misleading hint like 'zipkin ~ linux'
+
+
+def test_new_dictionary_entries_from_real_data():
+    assert names("Hands-on with LlamaIndex, LiteLLM and Datadog") == {"llamaindex", "litellm", "datadog"}
+    assert names("Java, Hibernate, LightGBM") == {"java", "hibernate", "lightgbm"}
+    assert "rag" not in names("Rag and cloth recycling, software company")
+    assert "rag" in names("Backend engineers building RAG pipelines")

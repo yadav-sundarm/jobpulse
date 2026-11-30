@@ -10,6 +10,8 @@ from jobpulse.transform.skills import SkillDiscovery, SkillExtractor
 from jobpulse.utils.config import load_yaml
 
 MAX_DESCRIPTION_CHARS = 20_000
+# Skill categories that do not, on their own, make a posting "tech" (e.g. a sales ad that mentions Excel or GDPR)
+NON_TECH_SIGNAL_CATEGORIES = {"analytics", "compliance"}
 
 
 def _posted_date(value) -> date | None:
@@ -28,6 +30,7 @@ class Builder:
         self.adzuna_countries = locs["adzuna_countries"]
         self.loc = LocationNormalizer(locs)
         self.skills = SkillExtractor()
+        self.category = {sk["name"]: sk.get("category") for sk in self.skills.skills}
         if nlp_tier is None:
             nlp_tier = os.getenv("JOBPULSE_NLP_TIER", "on").lower() != "off"
         self.discovery = SkillDiscovery(self.skills) if nlp_tier else None
@@ -44,10 +47,12 @@ class Builder:
             company_norm = clean.normalize_company(r.get("company"))
 
             hits = self.skills.extract(f"{r['title']}\n{description}", tags)
+            rec_candidates: list = []
             if self.discovery:
-                fuzzy, cands = self.discovery.discover(description, {h.skill for h in hits})
+                exclude = set(company_norm.split()) | {company_norm} if company_norm else set()
+                fuzzy, rec_candidates = self.discovery.discover(description, {h.skill for h in hits}, exclude)
                 hits += fuzzy
-                for text, nearest, sim in cands:
+                for text, nearest, sim in rec_candidates:
                     candidates[text] = (text, nearest, sim)
 
             location = self.loc.normalize(
@@ -66,9 +71,11 @@ class Builder:
                 "seniority": clean.infer_seniority(title_norm),
                 "employment_type": clean.infer_employment_type(r["title"], tags),
                 "description": description[:MAX_DESCRIPTION_CHARS], "url": r.get("url"),
-                "is_tech": clean.looks_tech(title_norm, tags, bool(hits)),
+                "is_tech": clean.looks_tech(title_norm, tags, any(
+                    self.category.get(h.skill) not in NON_TECH_SIGNAL_CATEGORIES for h in hits)),
                 "content_hash": clean.content_hash(title_norm, company_norm, location["city"]),
                 "skills": [(h.skill, h.method, h.confidence) for h in hits],
+                "candidates": rec_candidates,
             }
             key = (rec["source"], rec["source_posting_id"])
             prev = records.get(key)

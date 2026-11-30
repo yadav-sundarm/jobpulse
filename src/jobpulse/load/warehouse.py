@@ -132,12 +132,28 @@ def load_run(conn, run_date) -> dict:
                 cur, "INSERT INTO dw.bridge_posting_skill (posting_key, skill_key, extraction_method, confidence) "
                      "VALUES %s ON CONFLICT DO NOTHING", bridge)
 
-        if candidates:
+        # Skill-review queue. Occurrence counts are derived from posting links (never incremented), so
+        # re-running a day cannot inflate them; candidates no longer linked to any posting are removed.
+        cur.execute("DELETE FROM dw.skill_candidate_postings WHERE posting_key = ANY(%s)", (posting_keys,))
+        cand_rows, links = {}, []
+        for r in records:
+            pk = key_by_posting[(source_keys[r["source"]], r["source_posting_id"])]
+            for text, nearest, sim in r["candidates"]:
+                cand_rows[text] = (text, nearest, sim)
+                links.append((text, pk))
+        if cand_rows:
             execute_values(
-                cur, "INSERT INTO dw.skill_candidates (candidate_text, nearest_skill, similarity, occurrences) "
-                     "VALUES %s ON CONFLICT (candidate_text) DO UPDATE SET "
-                     "nearest_skill = EXCLUDED.nearest_skill, similarity = EXCLUDED.similarity",
-                [(t, n, s, 1) for t, n, s in candidates])
+                cur, "INSERT INTO dw.skill_candidates (candidate_text, nearest_skill, similarity) VALUES %s "
+                     "ON CONFLICT (candidate_text) DO UPDATE SET nearest_skill = EXCLUDED.nearest_skill, "
+                     "similarity = EXCLUDED.similarity", list(cand_rows.values()))
+            execute_values(
+                cur, "INSERT INTO dw.skill_candidate_postings (candidate_text, posting_key) VALUES %s "
+                     "ON CONFLICT DO NOTHING", links)
+        cur.execute("DELETE FROM dw.skill_candidates c WHERE NOT EXISTS "
+                    "(SELECT 1 FROM dw.skill_candidate_postings l WHERE l.candidate_text = c.candidate_text)")
+        cur.execute("UPDATE dw.skill_candidates c SET occurrences = x.n FROM "
+                    "(SELECT candidate_text, count(*) AS n FROM dw.skill_candidate_postings GROUP BY 1) x "
+                    "WHERE x.candidate_text = c.candidate_text")
 
         cur.execute(_MARK_DUPLICATES)
         cur.execute("SELECT count(*) AS n FROM dw.fact_postings WHERE is_duplicate")
@@ -145,6 +161,6 @@ def load_run(conn, run_date) -> dict:
 
     stats = {"run_date": str(run_date), "staged": len(staged), "records": len(records), "inserted": inserted,
              "updated": len(records) - inserted, "skill_links": len(bridge), "duplicates_total": duplicates_total,
-             "skill_candidates": len(candidates)}
+             "skill_candidates": len(cand_rows)}
     log.info("warehouse load complete", extra=stats)
     return stats
