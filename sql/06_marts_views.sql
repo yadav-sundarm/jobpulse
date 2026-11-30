@@ -32,7 +32,8 @@ FROM dw.fact_postings f
 JOIN dw.dim_location l ON l.location_key = f.location_key
 WHERE f.salary_min_usd IS NOT NULL AND f.salary_max_usd IS NOT NULL AND l.city IS NOT NULL
   AND f.is_tech AND NOT f.is_duplicate
-GROUP BY l.city, f.seniority;
+GROUP BY l.city, f.seniority
+HAVING COUNT(*) >= 3;   -- groups of 1-2 postings say nothing, so they are hidden
 
 CREATE OR REPLACE VIEW marts.top_companies AS
 SELECT c.company_display,
@@ -75,3 +76,28 @@ SELECT candidate_text, occurrences, nearest_skill, similarity
 FROM dw.skill_candidates
 WHERE occurrences >= 2
 ORDER BY occurrences DESC, candidate_text;
+
+-- Salary by market (Remote / country) and seniority: coarser than city, so it has enough postings to mean something
+CREATE OR REPLACE VIEW marts.salary_by_market_seniority AS
+SELECT CASE WHEN l.is_remote THEN 'Remote' WHEN l.country IS NOT NULL THEN l.country ELSE 'Unknown' END AS market,
+       f.seniority,
+       COUNT(*) AS postings_with_salary,
+       percentile_cont(0.25) WITHIN GROUP (ORDER BY (f.salary_min_usd + f.salary_max_usd) / 2) AS p25_usd,
+       percentile_cont(0.50) WITHIN GROUP (ORDER BY (f.salary_min_usd + f.salary_max_usd) / 2) AS median_usd,
+       percentile_cont(0.75) WITHIN GROUP (ORDER BY (f.salary_min_usd + f.salary_max_usd) / 2) AS p75_usd
+FROM dw.fact_postings f
+JOIN dw.dim_location l ON l.location_key = f.location_key
+WHERE f.salary_min_usd IS NOT NULL AND f.salary_max_usd IS NOT NULL AND f.is_tech AND NOT f.is_duplicate
+GROUP BY 1, 2
+HAVING COUNT(*) >= 3;
+
+-- How much salary data exists per source: put this next to any salary chart so readers see the sample size
+CREATE OR REPLACE VIEW marts.salary_coverage AS
+SELECT s.source_name,
+       COUNT(*) AS postings,
+       COUNT(*) FILTER (WHERE f.salary_min_usd IS NOT NULL) AS with_salary,
+       ROUND(100.0 * COUNT(*) FILTER (WHERE f.salary_min_usd IS NOT NULL) / COUNT(*), 1) AS pct_with_salary
+FROM dw.fact_postings f
+JOIN dw.dim_source s ON s.source_key = f.source_key
+WHERE f.is_tech AND NOT f.is_duplicate
+GROUP BY s.source_name;

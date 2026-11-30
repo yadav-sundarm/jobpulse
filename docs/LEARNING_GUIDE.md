@@ -137,8 +137,9 @@ Tier 2: fuzzy matching and a review queue for skills the dictionary does not kno
 3. Build 4 questions from the `marts` views:
    - **Top skills**: `marts.skill_demand_daily`, sum of `postings` by `skill_name`, bar chart, top 20.
    - **Skill trend**: same view, `postings` by `full_date` for a few chosen skills, line chart.
-   - **Salary by city**: `marts.salary_by_city_role`, `median_usd` by `city`, bar chart. Expect few cities until
-     more data arrives (many ads give no city or salary).
+   - **Salary by market**: `marts.salary_by_market_seniority`, `median_usd` by `market` (colour by `seniority`), bar
+     chart. Prefer this to the by-city view: only about 12% of postings have a salary, so cities rarely reach the
+     3-posting minimum. Add a table of `marts.salary_coverage` next to it so viewers see how small the sample is.
    - **Postings per day by source**: `marts.postings_per_day_by_source`, line chart.
 4. Pipeline health: `marts.pipeline_health`, table filtered to `status != 'pass'`.
 5. Put them on one dashboard and screenshot it for the README.

@@ -142,3 +142,16 @@ def test_business_tools_are_skills_but_not_a_tech_signal():
     rows, _ = parse_adzuna([adzuna_page(ad)], RUN)
     recs, _ = Builder().build(rows)
     assert {s for s, *_ in recs[0]["skills"]} >= {"salesforce", "crm", "erp"} and recs[0]["is_tech"] is False
+
+
+def test_hn_posting_salary_is_parsed_from_the_header():
+    comments = [{"id": 11, "created_at": "2026-11-02T16:00:00Z",
+                 "text": "Reducto | Multiple Engineering Roles | San Francisco | ONSITE | Full-time | 200k - 325k + Equity"},
+                {"id": 12, "created_at": "2026-11-02T16:01:00Z",
+                 "text": "myDataValue | Founding Product Engineer | London | up to \u00a390k + up to 1% equity"}]
+    rows, _ = parse_hn([{"comments": comments}], RUN)
+    by_id = {r["source_posting_id"]: r for r in rows}
+    assert (by_id["11"]["salary_min"], by_id["11"]["salary_max"], by_id["11"]["salary_currency"]) == (200000.0, 325000.0, "USD")
+    assert by_id["12"]["salary_min"] is None                      # 'up to' is not a range: left unknown
+    recs, _ = Builder().build(rows)
+    assert next(r for r in recs if r["source_posting_id"] == "11")["salary_min_usd"] == 200000.0

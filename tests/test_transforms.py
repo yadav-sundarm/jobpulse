@@ -1,6 +1,6 @@
 from jobpulse.transform import clean
 from jobpulse.transform.location import LocationNormalizer
-from jobpulse.transform.salary import normalize_salary
+from jobpulse.transform.salary import normalize_salary, parse_salary_range
 from jobpulse.transform.skills import SkillDiscovery, SkillExtractor
 from tests.samples import REMOTEOK_SALES
 
@@ -172,3 +172,23 @@ def test_promoted_skills_from_the_review_queue():
     assert names("Healthcare engineer: HL7 and FHIR") == {"hl7", "fhir"}
     assert "node.js" in names("Backend developer: Node and React")
     assert "node.js" not in names("Kubernetes node pools, software team")   # lowercase 'node' stays out
+
+
+# ---------- salary ranges in free text ----------
+def test_salary_text_real_hn_header_without_currency_assumes_usd():
+    assert parse_salary_range("Reducto | Multiple Engineering Roles | San Francisco | ONSITE | Full-time | 200k - 325k + Equity") \
+        == (200000.0, 325000.0, "USD", "year")
+
+
+def test_salary_text_formats():
+    assert parse_salary_range("Remote | $120-160k") == (120000.0, 160000.0, "USD", "year")           # k applies to both
+    assert parse_salary_range("London | \u00a350,000 - \u00a360,000") == (50000.0, 60000.0, "GBP", "year")
+    assert parse_salary_range("Contract $50-70/hr") == (50.0, 70.0, "USD", "hour")
+    assert parse_salary_range("EUR 80k to 100k") == (80000.0, 100000.0, "EUR", "year")
+
+
+def test_salary_text_ignores_things_that_are_not_pay():
+    for text in ["up to \u00a390k + up to 1% equity",       # a ceiling, not a range
+                 "5-10 years of experience", "2020-2025", "Series A: $20-30M raised",
+                 "10-20k users", "$15-20k MRR", "team of 50-100 people"]:
+        assert parse_salary_range(text) is None, text

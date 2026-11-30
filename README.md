@@ -248,7 +248,9 @@ A posting seen on 5 consecutive days stays as **one row**; only `last_seen_date_
 ### 6.4 Marts (views for the dashboard)
 
 - `marts.skill_demand_daily`: skill, date, posting count, share of postings
-- `marts.salary_by_city_role`: median/p25/p75 salary by city and seniority
+- `marts.salary_by_city_role`: median/p25/p75 salary by city and seniority (groups under 3 postings hidden)
+- `marts.salary_by_market_seniority`: the same by market (Remote / country) and seniority; coarser, so it has enough postings
+- `marts.salary_coverage`: postings vs postings with a salary, per source; show it beside every salary chart
 - `marts.top_companies`: posting counts and distinct skills
 - `marts.remote_share_weekly`
 
@@ -560,7 +562,7 @@ SELECT source_key, source_posting_id, COUNT(*) FROM dw.fact_postings GROUP BY 1,
 
 ## 14. Testing
 
-`make test` runs everything inside the Airflow container (66 tests):
+`make test` runs everything inside the Airflow container (70 tests):
 - **Transform unit tests:** HTML stripping, company/title normalization, seniority, salary (currency, period, swapped and absurd values), location (aliases, remote, short-alias rules), skills (`C++`, `ASP.NET` vs `.NET`, `nosql` vs `sql`, ambiguous `Go`/`R`/`Excel`), skill discovery.
 - **Contract tests:** parsers and extractors against fixtures, including two **real** postings captured from the live APIs (no network needed).
 - **HTTP tests:** retry on 5xx/connection errors, no retry on 4xx, `Retry-After`, rate limiting.
@@ -580,6 +582,8 @@ The end-to-end test creates and drops a database named `jobpulse_test`; it never
 - HN postings are free text; headers are parsed heuristically (see 7.3). About 1 in 9 comments on the first real run was not a posting and was rejected and counted; a few free-form posts may still be missed.
 - Adzuna returns a ~500-character description snippet, so fewer skills are found for Adzuna than for RemoteOK or HN. On the first real run about 4 in 10 tech postings had no skill, mostly Adzuna. Skill-share charts are therefore most reliable on RemoteOK and HN; the Adzuna snippet cap is a source limit, not a bug.
 - A static FX table ignores currency movement within a month.
+- **Salary data is thin:** on the first real run only about 12% of tech postings had a salary (Adzuna 12%, RemoteOK 42%, HN 0% before HN salary parsing). HN salaries are parsed from the header only for explicit ranges (`$120-160k`, `£50,000 - £60,000`, `200k - 325k`); a range with a `k` but no currency is assumed USD, and "up to X" is ignored. Salary charts must be read together with `marts.salary_coverage`.
+- **Source mix skews the skill charts:** HN (startup-heavy, US/Europe) and Adzuna India have different skill mixes, so charts should offer a source filter.
 - Free API tiers cap volume, so coverage is a sample of the market, not the market.
 
 ---
@@ -602,7 +606,7 @@ The end-to-end test creates and drops a database named `jobpulse_test`; it never
 | Docker stack, schema, marts views | done, tested against Postgres 16 |
 | Extractors: RemoteOK, Adzuna | done, verified live (100 and 200 records) |
 | Extractor: HN "Who is hiring" | done, verified live (236 comments) |
-| Staging, transforms, skills (2 tiers), warehouse upserts, duplicate marking | done, 66 tests |
+| Staging, transforms, skills (2 tiers), warehouse upserts, duplicate marking | done, 70 tests |
 | Quality gates (extract / staging / load) + persisted results | done |
 | Airflow DAG with parallel extracts, gates, alerts | done; parse-checked, **first scheduled run is yours to watch** |
 | Great Expectations suite | optional module, off by default |

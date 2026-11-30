@@ -137,7 +137,11 @@ def test_marts_views_exclude_non_tech_and_duplicates(db):
     assert top["python"] == 1                                  # the duplicate Python ad is not double counted
     assert "laravel" in top
     assert ("Convertros",) not in q(db, "SELECT company_display FROM marts.top_companies")
-    assert q(db, "SELECT count(*) FROM marts.salary_by_city_role")[0][0] >= 1
+    # small groups (< 3 postings) are hidden from the salary views, but they must still answer
+    assert q(db, "SELECT count(*) FROM marts.salary_by_city_role") == [(0,)]
+    assert q(db, "SELECT count(*) FROM marts.salary_by_market_seniority") == [(0,)]
+    cov = {r[0]: r[1:] for r in q(db, "SELECT source_name, postings, with_salary FROM marts.salary_coverage")}
+    assert cov["adzuna"] == (2, 2) and cov["remoteok"] == (1, 1)
     assert q(db, "SELECT count(*) FROM marts.pipeline_health WHERE status = 'fail'") == [(0,)]
 
 

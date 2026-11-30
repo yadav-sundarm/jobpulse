@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 
 from jobpulse.transform.clean import strip_html
+from jobpulse.transform.salary import parse_salary_range
 from jobpulse.utils.config import data_dir, load_yaml
 from jobpulse.utils.dates import to_date
 
@@ -133,10 +134,13 @@ def parse_hn(pages: list[dict], run_date) -> tuple[list[dict], list[dict]]:
             if reason:
                 rejects.append(_reject(run_date, "hn_hiring", reason, {"id": c.get("id"), "head": text.split("\n", 1)[0][:200]}))
                 continue
+            pay = parse_salary_range(text[:600])  # header and the first lines only: pay is stated up front
+            salary = ({"salary_min": pay[0], "salary_max": pay[1], "salary_currency": pay[2],
+                       "salary_period": pay[3], "salary_is_estimated": False} if pay else {})
             rows[str(c["id"])] = _row(
                 run_date, "hn_hiring", source_posting_id=str(c["id"]), title=title, company=company,
                 location_raw=location_raw, description=text, posted_at=c.get("created_at"),
-                url=f"https://news.ycombinator.com/item?id={c['id']}", tags=[])
+                url=f"https://news.ycombinator.com/item?id={c['id']}", tags=[], **salary)
     return list(rows.values()), rejects
 
 
