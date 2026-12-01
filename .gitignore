@@ -8,3 +8,4 @@ data/raw/*
 airflow_logs/
 *.egg-info/
 .DS_Store
+.vscode/
